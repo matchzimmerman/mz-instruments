@@ -1,0 +1,955 @@
+<title>EMBER — polyphonic synth</title>
+<!--
+  Design plan (v2 — layout rework on request):
+  Subject: same instrument, restructured so the synth is obvious at a glance
+  and playable in the first second. Keyboard moves to the very top, hero
+  position. Below it, two equal columns: Movement (the requested main
+  feature — stereo-field placement + motion, XY pad) first/left, Sound
+  (oscillator/filter/mod/arp/FX, now on compact rotary knobs instead of
+  sliders to fit density) second/right — both always visible, neither
+  hidden behind a tab, so "you can change the sound too" stays obvious.
+
+  Knobs: a from-scratch component (SVG progress ring + pointer line,
+  vertical-drag-to-change, arrow-key nudge when focused) replacing the
+  slider-based controls to save space at ~20 instances. Ring fills clockwise
+  from 12 o'clock — simpler and more robust to implement correctly than a
+  physical -135°..+135° sweep, while still reading clearly as "how much."
+
+  Color: unchanged warm ember (tone-shaping) / cool ice (mod, FX, movement)
+  split from v1 — now also the accent for each knob's ring, so the two
+  columns' knobs read as two families even before you read a label.
+    --case:#12100e --panel:#1c1815 --ink:#f3e9de --ink-dim:#9c8f7e
+    --ember:#ff6b35 --ember-dim:#7a3419 --ice:#5ec8d8 --hair:#2e2822
+
+  Type: unchanged — italic serif wordmark, ui-monospace controls, system
+  sans help copy.
+
+  Deliberate single-theme (an instrument panel, not a document).
+-->
+<style>
+  :root {
+    --case: #12100e; --panel: #1c1815; --panel-2: #221d19;
+    --ink: #f3e9de; --ink-dim: #9c8f7e; --hair: #2e2822;
+    --ember: #ff6b35; --ember-dim: #7a3419;
+    --ice: #5ec8d8; --focus: #ffd7a8;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--case);
+    background-image:
+      radial-gradient(ellipse at 15% -10%, rgba(255,107,53,0.06), transparent 55%),
+      radial-gradient(ellipse at 100% 0%, rgba(94,200,216,0.04), transparent 50%);
+    color: var(--ink);
+    font-family: ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono", monospace;
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+  .unit { max-width: 1080px; margin: 0 auto; padding: 26px 18px 40px; }
+
+  .nameplate {
+    display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap;
+    gap: 8px 24px; padding: 0 4px 16px; border-bottom: 1px solid var(--hair); margin-bottom: 16px;
+  }
+  .wordmark {
+    font-family: ui-serif, "New York", Georgia, "Times New Roman", serif;
+    font-style: italic; font-size: 27px; letter-spacing: 0.02em; font-weight: 500; color: var(--ink);
+    text-shadow: 0 0 22px rgba(255,107,53,0.18);
+  }
+  .wordmark small {
+    display: block; font-family: ui-monospace, monospace; font-style: normal; font-size: 10.5px;
+    letter-spacing: 0.16em; color: var(--ink-dim); margin-top: 3px;
+  }
+  .help { font-family: -apple-system, "Segoe UI", sans-serif; font-size: 12px; color: var(--ink-dim); max-width: 380px; line-height: 1.5; }
+
+  button { font-family: inherit; cursor: pointer; }
+  .btn {
+    background: var(--panel-2); border: 1px solid var(--hair); color: var(--ink);
+    font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; padding: 8px 13px; border-radius: 5px;
+  }
+  .btn:hover { border-color: var(--ink-dim); }
+  .btn.on { background: var(--ember); border-color: var(--ember); color: #1a0d05; }
+  select, input[type="number"] {
+    background: var(--panel-2); border: 1px solid var(--hair); color: var(--ink);
+    font: inherit; font-size: 12px; padding: 5px 7px; border-radius: 4px;
+  }
+  select:focus-visible, input:focus-visible, button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  .row-toggle { display: flex; gap: 6px; flex-wrap: wrap; }
+  .row-toggle button, .row-toggle select { flex: 1; min-width: 44px; }
+
+  /* ---------- keyboard (hero, top) ---------- */
+  .keyboard-panel { background: var(--panel); border: 1px solid var(--hair); border-radius: 9px; padding: 16px; margin-bottom: 14px; }
+  .keyboard-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 14px; }
+  .octave-controls { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--ink-dim); }
+  .octave-controls span.v { color: var(--ink); font-variant-numeric: tabular-nums; min-width: 18px; text-align: center; }
+  .keyboard-head .help { max-width: 320px; }
+
+  .keys { position: relative; height: 160px; user-select: none; -webkit-user-select: none; touch-action: none; }
+  .white-row { position: absolute; inset: 0; display: flex; }
+  .key-white {
+    flex: 1; background: #efe6da; border: 1px solid #0006; border-radius: 0 0 5px 5px;
+    margin-right: 1px; position: relative; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px;
+  }
+  .key-white:last-child { margin-right: 0; }
+  .key-white.active { background: var(--ember); }
+  .key-white .hint { font-size: 9px; color: #0008; font-family: ui-monospace, monospace; }
+  .key-black {
+    position: absolute; top: 0; width: 5.6%; height: 62%; background: #14110d; border: 1px solid #000;
+    border-radius: 0 0 4px 4px; z-index: 2; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 5px;
+  }
+  .key-black.active { background: var(--ember-dim); }
+  .key-black .hint { font-size: 8px; color: #ffffff99; font-family: ui-monospace, monospace; }
+
+  /* ---------- two-column deck: Movement | Sound ---------- */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; margin-bottom: 12px; }
+  @media (max-width: 780px) { .two-col { grid-template-columns: 1fr; } }
+  .col { background: var(--panel); border: 1px solid var(--hair); border-radius: 9px; padding: 16px; }
+  .col.movement-col { border-top: 2px solid var(--ice); }
+  .col.sound-col { border-top: 2px solid var(--ember); }
+  .col-title {
+    font-size: 11.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink);
+    margin: 0 0 12px; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
+  }
+  .col-title .tag { font-size: 10px; color: var(--ink-dim); letter-spacing: 0.02em; text-transform: none; font-style: italic; }
+  .subhead {
+    font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-dim);
+    margin: 14px 0 8px; padding-top: 10px; border-top: 1px solid var(--hair);
+  }
+  .subhead:first-of-type { margin-top: 0; padding-top: 0; border-top: none; }
+  .preset-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .type-row { display: flex; gap: 8px; margin-bottom: 10px; }
+  .type-row > div { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+  .type-row label { font-size: 9px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-dim); }
+
+  /* ---------- knobs ---------- */
+  .knob-cluster { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 4px; }
+  .knob-unit { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .knob-unit .knob-label {
+    font-size: 8.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-dim); text-align: center;
+  }
+  .knob-dial { width: 40px; height: 40px; cursor: ns-resize; touch-action: none; border-radius: 50%; }
+  .knob-dial:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+  .knob-track { fill: none; stroke: var(--hair); stroke-width: 3; }
+  .knob-value-ring { fill: none; stroke: var(--knob-accent, var(--ember)); stroke-width: 3; stroke-linecap: round; }
+  .knob-pointer { stroke: var(--ink); stroke-width: 2; stroke-linecap: round; }
+  .knob-unit .knob-readout { font-size: 9.5px; color: var(--ink); font-variant-numeric: tabular-nums; text-align: center; }
+  .master-knob-host, .space-rate-knob-host { display: flex; align-items: center; gap: 8px; }
+  .master-knob-host .knob-label, .space-rate-knob-host .knob-label { writing-mode: horizontal-tb; }
+
+  /* ---------- space (stereo field) ---------- */
+  .xy-pad {
+    position: relative; width: 100%; aspect-ratio: 1 / 1; max-width: 320px;
+    background: var(--panel-2); border: 1px solid var(--hair); border-radius: 8px;
+    touch-action: none; cursor: crosshair; margin: 0 auto;
+  }
+  .xy-pad.readonly { cursor: default; }
+  .xy-grid-h, .xy-grid-v { position: absolute; background: var(--hair); }
+  .xy-grid-h { left: 0; right: 0; top: 50%; height: 1px; }
+  .xy-grid-v { top: 0; bottom: 0; left: 50%; width: 1px; }
+  .xy-dot {
+    position: absolute; width: 15px; height: 15px; border-radius: 50%;
+    background: var(--ice); border: 2px solid var(--case); transform: translate(-50%, -50%);
+    box-shadow: 0 0 10px rgba(94,200,216,0.6); pointer-events: none;
+  }
+  .xy-pad.readonly .xy-dot { background: var(--ember); box-shadow: 0 0 10px rgba(255,107,53,0.55); }
+  .xy-label { position: absolute; font-size: 8.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); pointer-events: none; }
+  .xy-label.l { left: 6px; top: 50%; transform: translateY(-50%); }
+  .xy-label.r { right: 6px; top: 50%; transform: translateY(-50%); }
+  .xy-label.near { left: 50%; bottom: 4px; transform: translateX(-50%); }
+  .xy-label.far { left: 50%; top: 4px; transform: translateX(-50%); }
+  .space-readout { font-size: 11px; color: var(--ink-dim); font-variant-numeric: tabular-nums; margin: 10px 0 0; text-align: center; }
+
+  .footnote { font-family: -apple-system, "Segoe UI", sans-serif; font-size: 11px; color: var(--ink-dim); line-height: 1.6; margin-top: 16px; padding: 0 4px; }
+  .footnote code { font-family: ui-monospace, monospace; color: var(--ink); }
+</style>
+
+<div class="unit">
+  <div class="nameplate">
+    <div class="wordmark">Ember<small>polyphonic synth</small></div>
+    <p class="help">Play the keyboard below with your mouse, touch, or computer keyboard right now. The main event is placing — and moving — your sound in the stereo field on the left; full sound design is on the right, presets included.</p>
+  </div>
+
+  <div class="keyboard-panel">
+    <div class="keyboard-head">
+      <div class="octave-controls">Octave <button class="btn" id="octDown">−</button><span class="v" id="octLbl">0</span><button class="btn" id="octUp">+</button></div>
+      <div class="master-knob-host" id="masterKnobHost"></div>
+      <span class="help">A–L row plays notes, Z/X shift octave</span>
+    </div>
+    <div class="keys" id="keys"></div>
+  </div>
+
+  <div class="two-col">
+    <div class="col movement-col">
+      <p class="col-title">Movement <span class="tag">— place your sound, then set it moving</span></p>
+      <div class="xy-pad" id="xyPad">
+        <div class="xy-grid-h"></div><div class="xy-grid-v"></div>
+        <span class="xy-label l">L</span><span class="xy-label r">R</span>
+        <span class="xy-label near">Near</span><span class="xy-label far">Far</span>
+        <div class="xy-dot" id="xyDot"></div>
+      </div>
+      <p class="space-readout" id="spaceReadout">Pan C · Depth 0% (near)</p>
+      <p class="subhead">Motion</p>
+      <div class="row-toggle" id="spaceModes">
+        <button class="btn on" data-mode="static">Static</button>
+        <button class="btn" data-mode="circle">Circle</button>
+        <button class="btn" data-mode="figure8">Fig-8</button>
+        <button class="btn" data-mode="pingpong">L↔R</button>
+        <button class="btn" data-mode="frontback">Near↔Far</button>
+        <button class="btn" data-mode="drawn">Draw</button>
+      </div>
+      <div style="display:flex; align-items:center; gap:14px; margin-top:12px; flex-wrap:wrap;">
+        <div class="space-rate-knob-host" id="spaceRateKnobHost"></div>
+        <button class="btn" id="recordBtn" style="display:none">Record</button>
+      </div>
+      <p class="help" style="max-width:none; margin-top:10px;">Drag the pad to place the sound (Static), or pick a shape to animate it. In Draw mode, hit Record and drag a path — it loops continuously at Rate. L↔R and Near↔Far animate one axis and hold the other wherever you last dragged it.</p>
+    </div>
+
+    <div class="col sound-col">
+      <p class="col-title">Sound <span class="tag">— presets, then full synthesis</span></p>
+      <div class="preset-row">
+        <button class="btn" data-preset="warmpad">Warm Pad</button>
+        <button class="btn" data-preset="acidbass">Acid Bass</button>
+        <button class="btn" data-preset="glassbells">Glass Bells</button>
+        <button class="btn" data-preset="brokenlead">Broken Lead</button>
+        <button class="btn" data-preset="subdrone">Sub Drone</button>
+      </div>
+
+      <p class="subhead">Oscillator</p>
+      <div class="type-row">
+        <div><label>Osc 1</label><select id="osc1Type"><option value="sawtooth">saw</option><option value="square">square</option><option value="triangle">triangle</option><option value="sine">sine</option></select></div>
+        <div><label>Osc 2</label><select id="osc2Type"><option value="square" selected>square</option><option value="sawtooth">saw</option><option value="triangle">triangle</option><option value="sine">sine</option></select></div>
+      </div>
+      <div class="knob-cluster" id="oscKnobs"></div>
+
+      <p class="subhead">Filter + Envelope</p>
+      <div class="knob-cluster" id="filterKnobs"></div>
+
+      <p class="subhead">Mod</p>
+      <div class="knob-cluster" id="modKnobs"></div>
+      <div class="row-toggle" style="margin-top:10px;">
+        <button class="btn on" id="lfoTargetPitch" data-target="pitch">LFO→Pitch</button>
+        <button class="btn" id="lfoTargetFilter" data-target="filter">LFO→Filter</button>
+      </div>
+
+      <p class="subhead">Arpeggiator</p>
+      <div class="row-toggle" style="margin-bottom:10px;">
+        <button class="btn" id="arpToggle">Off</button>
+        <select id="arpPattern"><option value="up">up</option><option value="down">down</option><option value="updown">up-down</option><option value="random">random</option></select>
+      </div>
+      <div class="knob-cluster" id="arpKnobs"></div>
+
+      <p class="subhead">FX</p>
+      <div class="knob-cluster" id="fxKnobs"></div>
+    </div>
+  </div>
+
+  <p class="footnote">
+    Two oscillators + sub + noise into a resonant lowpass with its own envelope, plus amp envelope, one
+    LFO (pitch or filter), an arpeggiator, a drive → chorus → delay → reverb chain, and a stereo-field
+    placement stage (pan + distance-based volume/darkening/reverb) with five motion modes including a
+    drawn, recordable path. Synthesized live in the Web Audio API — nothing recorded, nothing external.
+  </p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ---------------- keyboard mapping ----------------
+  const KEY_TO_SEMITONE = { a:0,w:1,s:2,e:3,d:4,f:5,t:6,g:7,y:8,h:9,u:10,j:11,k:12,o:13,l:14,p:15,';':16 };
+  let octaveShift = 0;
+  const BASE_MIDI = 60; // C4
+
+  // ---------------- params ----------------
+  const params = {
+    osc1Type: 'sawtooth', osc2Type: 'square', detune: 8, osc2Mix: 0.5, subMix: 0.3, noiseMix: 0,
+    cutoff: 1800, resonance: 4, envAmt: 0.4,
+    attack: 0.01, decay: 0.25, sustain: 0.7, release: 0.3,
+    lfoRate: 4, lfoDepth: 0, lfoTarget: 'pitch', modWheel: 0,
+    drive: 0.1, chorus: 0.2, delayMix: 0, reverbMix: 0.18,
+  };
+
+  // ---------------- space (stereo field placement + movement) ----------------
+  const space = {
+    mode: 'static',
+    x: 0.5, y: 1,      // last manually-set pad position; x: 0=L..1=R, y: 0=far..1=near
+    rate: 1,
+    recording: false,
+    recordedPath: [],  // {t, x, y}, t in seconds from record start
+    recordDuration: 0,
+    recordStartPerf: 0,
+  };
+  let spaceStartPerf = null;
+
+  // ---------------- audio engine ----------------
+  let ctx = null, master, noiseBuffer;
+  let driveNode, chorusDelay, chorusLFO, chorusLFOGain, chorusWet, chorusDry;
+  let delayNode, delayFeedback, delayWet;
+  let convolver, reverbWet;
+  let lfoOsc, lfoPitchDepth, lfoFilterDepth;
+  let panNode, depthGain, depthFilter, depthReverbSend, depthConvolver;
+  const voices = new Map();
+
+  function buildImpulse(duration, decay) {
+    const rate = ctx.sampleRate;
+    const length = Math.max(1, Math.floor(rate * duration));
+    const imp = ctx.createBuffer(2, length, rate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = imp.getChannelData(ch);
+      for (let i = 0; i < length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, decay);
+    }
+    return imp;
+  }
+
+  function initAudio() {
+    if (ctx) return;
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    master = ctx.createGain(); master.gain.value = 0.75;
+
+    // spatializer: master -> pan -> [dry, darkened by depth] + [depth-reverb send] -> destination
+    panNode = ctx.createStereoPanner();
+    depthGain = ctx.createGain(); depthGain.gain.value = 1;
+    depthFilter = ctx.createBiquadFilter(); depthFilter.type = 'lowpass'; depthFilter.frequency.value = 18000;
+    depthReverbSend = ctx.createGain(); depthReverbSend.gain.value = 0;
+    depthConvolver = ctx.createConvolver(); depthConvolver.buffer = buildImpulse(1.2, 2.2);
+    master.connect(panNode);
+    panNode.connect(depthGain).connect(depthFilter).connect(ctx.destination);
+    panNode.connect(depthReverbSend).connect(depthConvolver).connect(ctx.destination);
+    updateSpaceAudio(space.x, space.y);
+
+    // shared FX chain: voiceBus -> drive -> [dry + chorus + delay + reverb sends] -> master
+    driveNode = ctx.createWaveShaper();
+    updateDriveCurve();
+    driveNode.connect(master);
+
+    chorusDry = ctx.createGain(); chorusDry.gain.value = 1;
+    chorusDelay = ctx.createDelay(0.05); chorusDelay.delayTime.value = 0.018;
+    chorusLFO = ctx.createOscillator(); chorusLFO.type = 'sine'; chorusLFO.frequency.value = 0.6;
+    chorusLFOGain = ctx.createGain(); chorusLFOGain.gain.value = 0.006;
+    chorusLFO.connect(chorusLFOGain).connect(chorusDelay.delayTime);
+    chorusLFO.start();
+    chorusWet = ctx.createGain(); chorusWet.gain.value = params.chorus;
+    driveNode.connect(chorusDry).connect(master);
+    driveNode.connect(chorusDelay).connect(chorusWet).connect(master);
+
+    delayNode = ctx.createDelay(1.5); delayNode.delayTime.value = 0.32;
+    delayFeedback = ctx.createGain(); delayFeedback.gain.value = 0.35;
+    delayWet = ctx.createGain(); delayWet.gain.value = params.delayMix;
+    driveNode.connect(delayNode);
+    delayNode.connect(delayFeedback).connect(delayNode);
+    delayNode.connect(delayWet).connect(master);
+
+    convolver = ctx.createConvolver();
+    convolver.buffer = buildImpulse(2.4, 2.8);
+    reverbWet = ctx.createGain(); reverbWet.gain.value = params.reverbMix;
+    driveNode.connect(convolver).connect(reverbWet).connect(master);
+
+    lfoOsc = ctx.createOscillator(); lfoOsc.type = 'sine'; lfoOsc.frequency.value = params.lfoRate;
+    lfoPitchDepth = ctx.createGain(); lfoPitchDepth.gain.value = 0;
+    lfoFilterDepth = ctx.createGain(); lfoFilterDepth.gain.value = 0;
+    lfoOsc.connect(lfoPitchDepth);
+    lfoOsc.connect(lfoFilterDepth);
+    lfoOsc.start();
+
+    const nLen = ctx.sampleRate * 2.0;
+    noiseBuffer = ctx.createBuffer(1, nLen, ctx.sampleRate);
+    const nd = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < nLen; i++) nd[i] = Math.random() * 2 - 1;
+  }
+
+  function updateDriveCurve() {
+    if (!driveNode) return;
+    const amount = 1 + params.drive * 18;
+    const n = 256;
+    const curve = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; curve[i] = Math.tanh(x * amount) / Math.tanh(amount); }
+    driveNode.curve = curve;
+  }
+
+  // ---------------- space engine ----------------
+  function updateSpaceAudio(x, y) {
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const pan = x * 2 - 1;
+    const depth = 1 - y; // 0 = near, 1 = far
+    panNode.pan.setTargetAtTime(pan, now, 0.03);
+    depthGain.gain.setTargetAtTime(1 - depth * 0.55, now, 0.05);
+    depthFilter.frequency.setTargetAtTime(Math.max(3500, 18000 - depth * 14500), now, 0.05);
+    depthReverbSend.gain.setTargetAtTime(depth * 0.55, now, 0.05);
+  }
+
+  function updateSpaceUI(x, y) {
+    const dot = document.getElementById('xyDot');
+    if (dot) { dot.style.left = (x * 100) + '%'; dot.style.top = (y * 100) + '%'; }
+    const readout = document.getElementById('spaceReadout');
+    if (readout) {
+      const pan = x * 2 - 1;
+      const panTxt = Math.abs(pan) < 0.03 ? 'C' : (pan < 0 ? Math.round(-pan * 100) + '% L' : Math.round(pan * 100) + '% R');
+      const depth = Math.round((1 - y) * 100);
+      const tag = depth < 15 ? ' (near)' : depth > 70 ? ' (far)' : '';
+      readout.textContent = `Pan ${panTxt} · Depth ${depth}%${tag}`;
+    }
+  }
+
+  function samplePath(t) {
+    const path = space.recordedPath;
+    if (!path.length) return { x: space.x, y: space.y };
+    if (path.length === 1) return { x: path[0].x, y: path[0].y };
+    let i = 0;
+    while (i < path.length - 1 && path[i + 1].t < t) i++;
+    const a = path[i], b = path[Math.min(i + 1, path.length - 1)];
+    const span = Math.max(0.0001, b.t - a.t);
+    const f = Math.max(0, Math.min(1, (t - a.t) / span));
+    return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
+  }
+
+  function computeMotion(tSec) {
+    switch (space.mode) {
+      case 'circle': {
+        const theta = tSec * space.rate * (2 * Math.PI / 4);
+        return { x: 0.5 + 0.45 * Math.cos(theta), y: 0.5 + 0.45 * Math.sin(theta) };
+      }
+      case 'figure8': {
+        const theta = tSec * space.rate * (2 * Math.PI / 5);
+        return { x: 0.5 + 0.44 * Math.sin(theta), y: 0.5 + 0.42 * Math.sin(theta * 2) };
+      }
+      case 'pingpong': {
+        const period = 3 / space.rate;
+        const phase = (tSec % period) / period;
+        const tri = phase < 0.5 ? phase * 2 : 2 - phase * 2;
+        return { x: tri, y: space.y };
+      }
+      case 'frontback': {
+        const period = 3 / space.rate;
+        const phase = (tSec % period) / period;
+        const tri = phase < 0.5 ? phase * 2 : 2 - phase * 2;
+        return { x: space.x, y: tri };
+      }
+      case 'drawn': {
+        if (!space.recordedPath.length || space.recordDuration <= 0) return { x: space.x, y: space.y };
+        const loopT = (tSec * space.rate) % space.recordDuration;
+        return samplePath(loopT);
+      }
+      default: return { x: space.x, y: space.y };
+    }
+  }
+
+  function animateSpace(perfNow) {
+    if (spaceStartPerf === null) spaceStartPerf = perfNow;
+    const tSec = (perfNow - spaceStartPerf) / 1000;
+    if (space.mode !== 'static') {
+      const { x, y } = computeMotion(tSec);
+      updateSpaceAudio(x, y);
+      updateSpaceUI(x, y);
+    }
+    requestAnimationFrame(animateSpace);
+  }
+
+  // y is a plain top-down fraction (0 = pad top = "Far", 1 = pad bottom = "Near"),
+  // matching CSS `top` percentages directly; updateSpaceAudio derives depth = 1 - y.
+  function padCoordsFromEvent(e, padEl) {
+    const rect = padEl.getBoundingClientRect();
+    const x = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+    return { x, y };
+  }
+
+  function wireSpacePad() {
+    const pad = document.getElementById('xyPad');
+    let dragging = false;
+    function setManual(x, y) {
+      space.x = x; space.y = y;
+      updateSpaceAudio(x, y);
+      updateSpaceUI(x, y);
+      if (space.mode === 'drawn' && space.recording) {
+        const t = (performance.now() - space.recordStartPerf) / 1000;
+        space.recordedPath.push({ t, x, y });
+      }
+    }
+    pad.addEventListener('pointerdown', (e) => {
+      initAudio();
+      if (space.mode !== 'static' && space.mode !== 'drawn') return;
+      dragging = true;
+      try { pad.setPointerCapture(e.pointerId); } catch (err) {}
+      const start = padCoordsFromEvent(e, pad);
+      setManual(start.x, start.y);
+    });
+    pad.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const { x, y } = padCoordsFromEvent(e, pad);
+      setManual(x, y);
+    });
+    pad.addEventListener('pointerup', (e) => { dragging = false; try { pad.releasePointerCapture(e.pointerId); } catch (err) {} });
+    pad.addEventListener('pointerleave', () => { dragging = false; });
+  }
+
+  function wireSpaceModes() {
+    const buttons = document.querySelectorAll('#spaceModes [data-mode]');
+    const recordBtn = document.getElementById('recordBtn');
+    const pad = document.getElementById('xyPad');
+    buttons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        buttons.forEach(b => b.classList.remove('on'));
+        btn.classList.add('on');
+        space.mode = btn.dataset.mode;
+        spaceStartPerf = null;
+        recordBtn.style.display = space.mode === 'drawn' ? '' : 'none';
+        pad.classList.toggle('readonly', !(space.mode === 'static' || space.mode === 'drawn'));
+        if (space.mode === 'static' || (space.mode === 'drawn' && !space.recordedPath.length)) {
+          updateSpaceAudio(space.x, space.y);
+          updateSpaceUI(space.x, space.y);
+        }
+      });
+    });
+    recordBtn.addEventListener('click', () => {
+      initAudio();
+      if (!space.recording) {
+        space.recording = true;
+        space.recordedPath = [];
+        space.recordStartPerf = performance.now();
+        recordBtn.textContent = 'Stop';
+        recordBtn.classList.add('on');
+      } else {
+        space.recording = false;
+        space.recordDuration = Math.max(0.3, (performance.now() - space.recordStartPerf) / 1000);
+        recordBtn.textContent = 'Record';
+        recordBtn.classList.remove('on');
+        spaceStartPerf = null;
+      }
+    });
+  }
+
+  function midiToFreq(midi) { return 440 * Math.pow(2, (midi - 69) / 12); }
+
+  function noteOn(midi, velocity) {
+    initAudio();
+    if (voices.has(midi)) stopVoiceNow(midi);
+    const freq = midiToFreq(midi);
+    const now = ctx.currentTime;
+
+    const osc1 = ctx.createOscillator(); osc1.type = params.osc1Type; osc1.frequency.value = freq;
+    const osc2 = ctx.createOscillator(); osc2.type = params.osc2Type; osc2.frequency.value = freq; osc2.detune.value = params.detune;
+    const sub = ctx.createOscillator(); sub.type = 'sine'; sub.frequency.value = freq / 2;
+    const noiseSrc = ctx.createBufferSource(); noiseSrc.buffer = noiseBuffer; noiseSrc.loop = true;
+
+    const osc1Gain = ctx.createGain(); osc1Gain.gain.value = 1 - params.osc2Mix * 0.5;
+    const osc2Gain = ctx.createGain(); osc2Gain.gain.value = params.osc2Mix;
+    const subGain = ctx.createGain(); subGain.gain.value = params.subMix;
+    const noiseGain = ctx.createGain(); noiseGain.gain.value = params.noiseMix * 0.6;
+
+    const mixBus = ctx.createGain(); mixBus.gain.value = 1;
+    osc1.connect(osc1Gain).connect(mixBus);
+    osc2.connect(osc2Gain).connect(mixBus);
+    sub.connect(subGain).connect(mixBus);
+    noiseSrc.connect(noiseGain).connect(mixBus);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = params.cutoff;
+    filter.Q.value = params.resonance;
+
+    const ampEnv = ctx.createGain(); ampEnv.gain.value = 0.0001;
+    mixBus.connect(filter).connect(ampEnv).connect(driveNode);
+
+    // LFO routing
+    lfoPitchDepth.connect(osc1.detune);
+    lfoPitchDepth.connect(osc2.detune);
+    lfoFilterDepth.connect(filter.frequency);
+
+    // amp envelope
+    const vel = velocity;
+    ampEnv.gain.setValueAtTime(0.0001, now);
+    ampEnv.gain.linearRampToValueAtTime(vel, now + Math.max(0.002, params.attack));
+    ampEnv.gain.linearRampToValueAtTime(Math.max(0.0001, vel * params.sustain), now + params.attack + params.decay);
+
+    // filter envelope
+    const maxSweep = 6000 * params.envAmt;
+    const peakCut = Math.min(18000, params.cutoff + maxSweep);
+    const sustainCut = Math.min(18000, params.cutoff + maxSweep * params.sustain);
+    filter.frequency.cancelScheduledValues(now);
+    filter.frequency.setValueAtTime(params.cutoff, now);
+    filter.frequency.linearRampToValueAtTime(peakCut, now + Math.max(0.002, params.attack));
+    filter.frequency.linearRampToValueAtTime(sustainCut, now + params.attack + params.decay);
+
+    osc1.start(now); osc2.start(now); sub.start(now); noiseSrc.start(now);
+
+    voices.set(midi, { osc1, osc2, sub, noiseSrc, ampEnv, filter, cleanupTimer: null });
+  }
+
+  function noteOff(midi) {
+    const v = voices.get(midi);
+    if (!v) return;
+    const now = ctx.currentTime;
+    const cur = v.ampEnv.gain.value;
+    v.ampEnv.gain.cancelScheduledValues(now);
+    v.ampEnv.gain.setValueAtTime(cur, now);
+    v.ampEnv.gain.linearRampToValueAtTime(0.0001, now + Math.max(0.02, params.release));
+    v.filter.frequency.cancelScheduledValues(now);
+    v.filter.frequency.setTargetAtTime(params.cutoff, now, Math.max(0.02, params.release) / 3);
+    v.cleanupTimer = setTimeout(() => stopVoiceNow(midi), (params.release + 0.1) * 1000);
+  }
+
+  function stopVoiceNow(midi) {
+    const v = voices.get(midi);
+    if (!v) return;
+    clearTimeout(v.cleanupTimer);
+    try { v.osc1.stop(); v.osc2.stop(); v.sub.stop(); v.noiseSrc.stop(); } catch (e) {}
+    [v.osc1, v.osc2, v.sub, v.noiseSrc, v.ampEnv, v.filter].forEach(n => { try { n.disconnect(); } catch (e) {} });
+    voices.delete(midi);
+  }
+
+  // ---------------- arpeggiator ----------------
+  let arpOn = false, arpTimer = null, arpIndex = 0;
+  const heldNotes = new Set();
+
+  function arpSequence() {
+    const base = Array.from(heldNotes).sort((a, b) => a - b);
+    if (!base.length) return [];
+    const seq = [];
+    const octaves = knobs.arpOct ? Math.round(knobs.arpOct.getValue()) : 2;
+    for (let o = 0; o < octaves; o++) base.forEach(n => seq.push(n + o * 12));
+    return seq;
+  }
+
+  function arpTick() {
+    const seq = arpSequence();
+    if (!seq.length) { arpTimer = setTimeout(arpTick, 1000 / getArpRate()); return; }
+    const pattern = document.getElementById('arpPattern').value;
+    let note;
+    if (pattern === 'up') { arpIndex = arpIndex % seq.length; note = seq[arpIndex]; arpIndex++; }
+    else if (pattern === 'down') { arpIndex = arpIndex % seq.length; note = seq[seq.length - 1 - arpIndex]; arpIndex++; }
+    else if (pattern === 'updown') {
+      if (seq.length === 1) note = seq[0];
+      else {
+        const cycleLen = (seq.length - 1) * 2;
+        const pos = arpIndex % cycleLen;
+        note = pos < seq.length ? seq[pos] : seq[cycleLen - pos];
+        arpIndex++;
+      }
+    } else { note = seq[Math.floor(Math.random() * seq.length)]; }
+    const gate = (1000 / getArpRate()) * 0.72;
+    noteOn(note, 0.85);
+    setTimeout(() => noteOff(note), gate);
+    arpTimer = setTimeout(arpTick, 1000 / getArpRate());
+  }
+  function getArpRate() { return knobs.arpRate ? knobs.arpRate.getValue() : 6; }
+
+  function setArp(on) {
+    arpOn = on;
+    clearTimeout(arpTimer);
+    if (on) { arpIndex = 0; arpTick(); }
+  }
+
+  // ---------------- key input handling ----------------
+  function keyPress(midi) {
+    if (arpOn) { heldNotes.add(midi); }
+    else { heldNotes.add(midi); noteOn(midi, 0.9); }
+    updateKeyVisual(midi, true);
+  }
+  function keyRelease(midi) {
+    heldNotes.delete(midi);
+    if (!arpOn) noteOff(midi);
+    updateKeyVisual(midi, false);
+  }
+  function updateKeyVisual(midi, active) {
+    const el = document.querySelector(`[data-midi="${midi}"]`);
+    if (el) el.classList.toggle('active', active);
+  }
+
+  // ---------------- UI: keyboard render ----------------
+  const KB_START = 48, KB_END = 72; // C3..C5
+  const BLACK_SET = new Set([1,3,6,8,10]);
+  function renderKeyboard() {
+    const host = document.getElementById('keys');
+    host.innerHTML = '';
+    const whiteRow = document.createElement('div');
+    whiteRow.className = 'white-row';
+    const whites = [];
+    for (let m = KB_START; m <= KB_END; m++) {
+      if (!BLACK_SET.has(m % 12)) whites.push(m);
+    }
+    whites.forEach(m => {
+      const k = document.createElement('div');
+      k.className = 'key-white'; k.dataset.midi = m;
+      const hintChar = Object.keys(KEY_TO_SEMITONE).find(c => KEY_TO_SEMITONE[c] + BASE_MIDI === m);
+      if (hintChar) k.innerHTML = `<span class="hint">${hintChar}</span>`;
+      whiteRow.appendChild(k);
+    });
+    host.appendChild(whiteRow);
+    const whiteWidth = 100 / whites.length;
+    for (let m = KB_START; m <= KB_END; m++) {
+      if (!BLACK_SET.has(m % 12)) continue;
+      const precedingWhites = whites.filter(w => w < m).length;
+      const k = document.createElement('div');
+      k.className = 'key-black'; k.dataset.midi = m;
+      k.style.left = (precedingWhites * whiteWidth - whiteWidth * 0.32) + '%';
+      const hintChar = Object.keys(KEY_TO_SEMITONE).find(c => KEY_TO_SEMITONE[c] + BASE_MIDI === m);
+      if (hintChar) k.innerHTML = `<span class="hint">${hintChar}</span>`;
+      host.appendChild(k);
+    }
+
+    host.querySelectorAll('[data-midi]').forEach(el => {
+      const midi = parseInt(el.dataset.midi, 10);
+      el.addEventListener('pointerdown', (e) => { e.preventDefault(); keyPress(midi + octaveShift * 12); });
+      el.addEventListener('pointerup', () => keyRelease(midi + octaveShift * 12));
+      el.addEventListener('pointerleave', () => keyRelease(midi + octaveShift * 12));
+    });
+  }
+
+  const computerKeyState = new Set();
+  function wireComputerKeyboard() {
+    window.addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase();
+      if (k === 'z') { setOctave(octaveShift - 1); return; }
+      if (k === 'x') { setOctave(octaveShift + 1); return; }
+      if (!(k in KEY_TO_SEMITONE) || computerKeyState.has(k)) return;
+      computerKeyState.add(k);
+      const midi = BASE_MIDI + KEY_TO_SEMITONE[k] + octaveShift * 12;
+      keyPress(midi);
+    });
+    window.addEventListener('keyup', (e) => {
+      const k = e.key.toLowerCase();
+      if (!(k in KEY_TO_SEMITONE)) return;
+      computerKeyState.delete(k);
+      const midi = BASE_MIDI + KEY_TO_SEMITONE[k] + octaveShift * 12;
+      keyRelease(midi);
+    });
+  }
+
+  function setOctave(v) {
+    octaveShift = Math.max(-2, Math.min(2, v));
+    document.getElementById('octLbl').textContent = octaveShift;
+  }
+
+  // ---------------- knob component ----------------
+  const KNOB_R = 15, KNOB_C = 2 * Math.PI * KNOB_R;
+  const knobs = {};
+
+  function createKnob(host, opts) {
+    // opts: { id, label, min, max, step, value, fmt, accent ('ember'|'ice'), onChange }
+    const wrap = document.createElement('div');
+    wrap.className = 'knob-unit';
+    const lbl = document.createElement('div');
+    lbl.className = 'knob-label';
+    lbl.textContent = opts.label;
+    const dial = document.createElement('div');
+    dial.className = 'knob-dial';
+    dial.tabIndex = 0;
+    dial.setAttribute('role', 'slider');
+    dial.setAttribute('aria-label', opts.label);
+    dial.style.setProperty('--knob-accent', opts.accent === 'ice' ? 'var(--ice)' : 'var(--ember)');
+    dial.innerHTML =
+      '<svg viewBox="0 0 40 40" width="40" height="40">' +
+      '<circle class="knob-track" cx="20" cy="20" r="' + KNOB_R + '"></circle>' +
+      '<circle class="knob-value-ring" cx="20" cy="20" r="' + KNOB_R + '" transform="rotate(-90 20 20)"></circle>' +
+      '<line class="knob-pointer" x1="20" y1="20" x2="20" y2="7"></line>' +
+      '</svg>';
+    const readout = document.createElement('div');
+    readout.className = 'knob-readout';
+    wrap.appendChild(lbl); wrap.appendChild(dial); wrap.appendChild(readout);
+    host.appendChild(wrap);
+
+    const min = opts.min, max = opts.max, step = opts.step || (max - min) / 100;
+    let value = opts.value;
+
+    function render() {
+      const frac = Math.max(0, Math.min(1, (value - min) / (max - min)));
+      dial.querySelector('.knob-value-ring').style.strokeDasharray = (frac * KNOB_C) + ' ' + KNOB_C;
+      dial.querySelector('.knob-pointer').setAttribute('transform', 'rotate(' + (frac * 360) + ' 20 20)');
+      readout.textContent = opts.fmt(value);
+      dial.setAttribute('aria-valuemin', min);
+      dial.setAttribute('aria-valuemax', max);
+      dial.setAttribute('aria-valuenow', value);
+      dial.setAttribute('aria-valuetext', opts.fmt(value));
+    }
+
+    function setValue(v) {
+      value = Math.max(min, Math.min(max, v));
+      render();
+      if (opts.onChange) opts.onChange(value);
+    }
+
+    let dragging = false, startY = 0, startVal = 0;
+    dial.addEventListener('pointerdown', (e) => {
+      dragging = true; startY = e.clientY; startVal = value;
+      try { dial.setPointerCapture(e.pointerId); } catch (err) {}
+      dial.focus();
+    });
+    dial.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const dy = startY - e.clientY;
+      const raw = startVal + (dy / 150) * (max - min);
+      setValue(Math.round(raw / step) * step);
+    });
+    dial.addEventListener('pointerup', (e) => { dragging = false; try { dial.releasePointerCapture(e.pointerId); } catch (err) {} });
+    dial.addEventListener('pointerleave', () => { dragging = false; });
+    dial.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowUp' || e.key === 'ArrowRight') { setValue(value + step); e.preventDefault(); }
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') { setValue(value - step); e.preventDefault(); }
+      else if (e.key === 'Home') { setValue(min); e.preventDefault(); }
+      else if (e.key === 'End') { setValue(max); e.preventDefault(); }
+    });
+
+    render();
+    const api = { setValue, getValue: () => value, el: wrap };
+    if (opts.id) knobs[opts.id] = api;
+    return api;
+  }
+
+  function buildKnobs() {
+    const osc = document.getElementById('oscKnobs');
+    createKnob(osc, { id: 'detune', label: 'Detune', min: 0, max: 40, step: 1, value: params.detune, accent: 'ember',
+      fmt: v => Math.round(v) + 'c', onChange: v => { params.detune = v; } });
+    createKnob(osc, { id: 'osc2Mix', label: 'Osc2 Mix', min: 0, max: 1, step: 0.01, value: params.osc2Mix, accent: 'ember',
+      fmt: v => Math.round(v * 100) + '%', onChange: v => { params.osc2Mix = v; } });
+    createKnob(osc, { id: 'subMix', label: 'Sub Mix', min: 0, max: 1, step: 0.01, value: params.subMix, accent: 'ember',
+      fmt: v => Math.round(v * 100) + '%', onChange: v => { params.subMix = v; } });
+    createKnob(osc, { id: 'noiseMix', label: 'Noise Mix', min: 0, max: 1, step: 0.01, value: params.noiseMix, accent: 'ember',
+      fmt: v => Math.round(v * 100) + '%', onChange: v => { params.noiseMix = v; } });
+
+    const filt = document.getElementById('filterKnobs');
+    createKnob(filt, { id: 'cutoff', label: 'Cutoff', min: 100, max: 8000, step: 10, value: params.cutoff, accent: 'ember',
+      fmt: v => Math.round(v) + 'hz', onChange: v => { params.cutoff = v; } });
+    createKnob(filt, { id: 'resonance', label: 'Resonance', min: 0.1, max: 18, step: 0.1, value: params.resonance, accent: 'ember',
+      fmt: v => v.toFixed(1), onChange: v => { params.resonance = v; } });
+    createKnob(filt, { id: 'envAmt', label: 'Env>Filter', min: 0, max: 1, step: 0.01, value: params.envAmt, accent: 'ember',
+      fmt: v => Math.round(v * 100) + '%', onChange: v => { params.envAmt = v; } });
+    createKnob(filt, { id: 'attack', label: 'Attack', min: 0.002, max: 1.5, step: 0.002, value: params.attack, accent: 'ember',
+      fmt: v => Math.round(v * 1000) + 'ms', onChange: v => { params.attack = v; } });
+    createKnob(filt, { id: 'decay', label: 'Decay', min: 0.01, max: 2, step: 0.01, value: params.decay, accent: 'ember',
+      fmt: v => Math.round(v * 1000) + 'ms', onChange: v => { params.decay = v; } });
+    createKnob(filt, { id: 'sustain', label: 'Sustain', min: 0, max: 1, step: 0.01, value: params.sustain, accent: 'ember',
+      fmt: v => Math.round(v * 100) + '%', onChange: v => { params.sustain = v; } });
+    createKnob(filt, { id: 'release', label: 'Release', min: 0.01, max: 3, step: 0.01, value: params.release, accent: 'ember',
+      fmt: v => Math.round(v * 1000) + 'ms', onChange: v => { params.release = v; } });
+
+    const mod = document.getElementById('modKnobs');
+    createKnob(mod, { id: 'lfoRate', label: 'LFO Rate', min: 0.1, max: 14, step: 0.1, value: params.lfoRate, accent: 'ice',
+      fmt: v => v.toFixed(1) + 'hz', onChange: v => { params.lfoRate = v; if (lfoOsc) lfoOsc.frequency.setTargetAtTime(v, ctx.currentTime, 0.05); } });
+    createKnob(mod, { id: 'lfoDepth', label: 'LFO Depth', min: 0, max: 1, step: 0.01, value: params.lfoDepth, accent: 'ice',
+      fmt: v => Math.round(v * 100) + '%', onChange: v => { params.lfoDepth = v; applyLfoDepthTarget(); } });
+    createKnob(mod, { id: 'modWheel', label: 'Mod Wheel', min: 0, max: 1, step: 0.01, value: params.modWheel, accent: 'ice',
+      fmt: v => Math.round(v * 100) + '%', onChange: v => { params.modWheel = v; applyLfoDepthTarget(); } });
+
+    const arp = document.getElementById('arpKnobs');
+    createKnob(arp, { id: 'arpRate', label: 'Arp Rate', min: 2, max: 16, step: 1, value: 6, accent: 'ice',
+      fmt: v => Math.round(v) + '/s', onChange: () => {} });
+    createKnob(arp, { id: 'arpOct', label: 'Arp Octaves', min: 1, max: 3, step: 1, value: 2, accent: 'ice',
+      fmt: v => Math.round(v), onChange: () => {} });
+
+    const fx = document.getElementById('fxKnobs');
+    createKnob(fx, { id: 'drive', label: 'Drive', min: 0, max: 1, step: 0.01, value: params.drive, accent: 'ice',
+      fmt: v => Math.round(v * 100) + '%', onChange: v => { params.drive = v; updateDriveCurve(); } });
+    createKnob(fx, { id: 'chorus', label: 'Chorus', min: 0, max: 1, step: 0.01, value: params.chorus, accent: 'ice',
+      fmt: v => Math.round(v * 100) + '%', onChange: v => { params.chorus = v; if (chorusWet) chorusWet.gain.setTargetAtTime(v, ctx.currentTime, 0.05); } });
+    createKnob(fx, { id: 'delayMix', label: 'Delay Mix', min: 0, max: 1, step: 0.01, value: params.delayMix, accent: 'ice',
+      fmt: v => Math.round(v * 100) + '%', onChange: v => { params.delayMix = v; if (delayWet) delayWet.gain.setTargetAtTime(v, ctx.currentTime, 0.05); } });
+    createKnob(fx, { id: 'reverbMix', label: 'Reverb Mix', min: 0, max: 1, step: 0.01, value: params.reverbMix, accent: 'ice',
+      fmt: v => Math.round(v * 100) + '%', onChange: v => { params.reverbMix = v; if (reverbWet) reverbWet.gain.setTargetAtTime(v, ctx.currentTime, 0.05); } });
+
+    createKnob(document.getElementById('masterKnobHost'), {
+      id: 'masterVol', label: 'Volume', min: 0, max: 100, step: 1, value: 75, accent: 'ember',
+      fmt: v => Math.round(v), onChange: v => { if (master) master.gain.value = v / 100; },
+    });
+
+    createKnob(document.getElementById('spaceRateKnobHost'), {
+      id: 'spaceRate', label: 'Rate', min: 0.1, max: 4, step: 0.1, value: 1, accent: 'ice',
+      fmt: v => v.toFixed(1) + 'x', onChange: v => { space.rate = v; },
+    });
+  }
+
+  // ---------------- presets ----------------
+  const PRESETS = {
+    warmpad: { osc1Type:'sawtooth', osc2Type:'triangle', detune:11, osc2Mix:0.55, subMix:0.35, noiseMix:0.02,
+      cutoff:1200, resonance:2.5, envAmt:0.25, attack:0.4, decay:0.6, sustain:0.8, release:1.2,
+      lfoRate:3.2, lfoDepth:0.15, lfoTarget:'filter', drive:0.05, chorus:0.4, delayMix:0.15, reverbMix:0.35 },
+    acidbass: { osc1Type:'sawtooth', osc2Type:'square', detune:4, osc2Mix:0.3, subMix:0.5, noiseMix:0,
+      cutoff:600, resonance:12, envAmt:0.75, attack:0.002, decay:0.35, sustain:0.15, release:0.15,
+      lfoRate:5, lfoDepth:0, lfoTarget:'filter', drive:0.35, chorus:0.05, delayMix:0.1, reverbMix:0.08 },
+    glassbells: { osc1Type:'sine', osc2Type:'triangle', detune:14, osc2Mix:0.4, subMix:0.05, noiseMix:0,
+      cutoff:4200, resonance:1.5, envAmt:0.1, attack:0.002, decay:0.8, sustain:0.1, release:1.6,
+      lfoRate:6, lfoDepth:0.08, lfoTarget:'pitch', drive:0, chorus:0.5, delayMix:0.3, reverbMix:0.45 },
+    brokenlead: { osc1Type:'square', osc2Type:'sawtooth', detune:24, osc2Mix:0.6, subMix:0.15, noiseMix:0.12,
+      cutoff:2000, resonance:8, envAmt:0.5, attack:0.005, decay:0.15, sustain:0.5, release:0.2,
+      lfoRate:9, lfoDepth:0.35, lfoTarget:'filter', drive:0.4, chorus:0.15, delayMix:0.35, reverbMix:0.2 },
+    subdrone: { osc1Type:'sine', osc2Type:'sine', detune:5, osc2Mix:0.3, subMix:0.8, noiseMix:0.04,
+      cutoff:500, resonance:1, envAmt:0.1, attack:1.2, decay:1, sustain:0.9, release:2.4,
+      lfoRate:0.4, lfoDepth:0.5, lfoTarget:'filter', drive:0.15, chorus:0.2, delayMix:0.2, reverbMix:0.5 },
+  };
+
+  const KNOB_PRESET_KEYS = [
+    'detune','osc2Mix','subMix','noiseMix','cutoff','resonance','envAmt',
+    'attack','decay','sustain','release','lfoRate','lfoDepth','drive','chorus','delayMix','reverbMix',
+  ];
+
+  function applyPreset(name) {
+    const p = PRESETS[name];
+    if (!p) return;
+    params.osc1Type = p.osc1Type; params.osc2Type = p.osc2Type;
+    document.getElementById('osc1Type').value = p.osc1Type;
+    document.getElementById('osc2Type').value = p.osc2Type;
+    KNOB_PRESET_KEYS.forEach(k => { if (knobs[k]) knobs[k].setValue(p[k]); });
+    params.lfoTarget = p.lfoTarget;
+    document.getElementById('lfoTargetPitch').classList.toggle('on', p.lfoTarget === 'pitch');
+    document.getElementById('lfoTargetFilter').classList.toggle('on', p.lfoTarget === 'filter');
+    applyLfoDepthTarget();
+  }
+
+  function applyLfoDepthTarget() {
+    if (!lfoPitchDepth) return;
+    const now = ctx.currentTime;
+    if (params.lfoTarget === 'pitch') {
+      lfoPitchDepth.gain.setTargetAtTime(params.lfoDepth * 40 * (0.3 + params.modWheel * 0.7), now, 0.05);
+      lfoFilterDepth.gain.setTargetAtTime(0, now, 0.05);
+    } else {
+      lfoFilterDepth.gain.setTargetAtTime(params.lfoDepth * 3000 * (0.3 + params.modWheel * 0.7), now, 0.05);
+      lfoPitchDepth.gain.setTargetAtTime(0, now, 0.05);
+    }
+  }
+
+  // ---------------- UI wiring (non-knob controls) ----------------
+  function wireUI() {
+    document.getElementById('osc1Type').addEventListener('change', (e) => { params.osc1Type = e.target.value; });
+    document.getElementById('osc2Type').addEventListener('change', (e) => { params.osc2Type = e.target.value; });
+
+    document.getElementById('lfoTargetPitch').addEventListener('click', () => {
+      params.lfoTarget = 'pitch';
+      document.getElementById('lfoTargetPitch').classList.add('on');
+      document.getElementById('lfoTargetFilter').classList.remove('on');
+      applyLfoDepthTarget();
+    });
+    document.getElementById('lfoTargetFilter').addEventListener('click', () => {
+      params.lfoTarget = 'filter';
+      document.getElementById('lfoTargetFilter').classList.add('on');
+      document.getElementById('lfoTargetPitch').classList.remove('on');
+      applyLfoDepthTarget();
+    });
+
+    document.getElementById('arpToggle').addEventListener('click', (e) => {
+      initAudio();
+      const next = !arpOn;
+      setArp(next);
+      e.target.textContent = next ? 'On' : 'Off';
+      e.target.classList.toggle('on', next);
+    });
+
+    document.querySelectorAll('[data-preset]').forEach(btn => {
+      btn.addEventListener('click', () => { initAudio(); applyPreset(btn.dataset.preset); });
+    });
+
+    document.getElementById('octDown').addEventListener('click', () => setOctave(octaveShift - 1));
+    document.getElementById('octUp').addEventListener('click', () => setOctave(octaveShift + 1));
+  }
+
+  renderKeyboard();
+  buildKnobs();
+  wireUI();
+  wireComputerKeyboard();
+  wireSpacePad();
+  wireSpaceModes();
+  updateSpaceUI(space.x, space.y);
+  requestAnimationFrame(animateSpace);
+  setOctave(0);
+})();
+</script>

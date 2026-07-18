@@ -1,0 +1,668 @@
+<title>CARRIER — a signal instrument</title>
+<!--
+  Design plan (per artifact-design skill):
+  Subject: not a drum machine — a tuner. The emergent pattern across the
+  archive (FINDINGS.md probe_sound_music_aesthetic.py + probe_synthesis_bridges.py)
+  is transmission-and-decay as the actual throughline: an installation about
+  "obsolete technologies" and "stranded individuals," a self-description of
+  sound as "fictional field recordings," a real hand practice of physically
+  degrading tape loops, and the corpus's own earliest bridge conversation —
+  an original poem about a story that never reaches its listener — a year
+  before any framework language existed. The same words (SIGNAL, DRIFT,
+  DRONE, PULSE, RADIO, FIELD) sit in both the sound-production region and the
+  theoretical-framework vocabulary. So: no sequencer grid, no genre buttons,
+  no play/stop. You search a dial between six named stations, static fills
+  the gaps, you lock onto one to catch it, and it degrades in real time like
+  a physical tape loop — because that's the literal practice being modeled.
+
+  Color: an old radio chassis at night, not a modular rack — case (near-
+  black, faint green-black bias), phosphor ink (soft warm-green, CRT/tube
+  glow), a warm amber tuning needle (the one saturated color, "carrier wave"),
+  and three quiet reel accents (amber / teal / dusty rose) to tell the three
+  independent reels apart without going categorical-rainbow.
+    --case: #0b0d0a   --panel: #131511   --ink: #cbe4bb   --ink-dim: #6d7a60
+    --needle: #ffb454   --hair: #262a22
+    --reel-1: #ffb454  --reel-2: #4fb8ab  --reel-3: #c97b8a
+
+  Type: ui-serif for the CARRIER wordmark only (an engraved dial-plate
+  numeral face), ui-monospace for every readout/label (tuner-scale digits),
+  system sans for the two lines of instructional copy. System stacks only.
+
+  Layout: a tuner deck — nameplate + power/master strip, three stacked
+  "reel" tuner modules (dial, signal meter, lock/rewind, wear readout), a
+  master strip (distance/reverb, oscilloscope).
+
+  Deliberate single-theme (a radio chassis at night doesn't reflow for light
+  mode) — same documented exception as the prior instrument.
+-->
+<style>
+  :root {
+    --case:    #0b0d0a;
+    --panel:   #131511;
+    --panel-2: #191c15;
+    --ink:     #cbe4bb;
+    --ink-dim: #6d7a60;
+    --hair:    #262a22;
+    --needle:  #ffb454;
+    --reel-1:  #ffb454;
+    --reel-2:  #4fb8ab;
+    --reel-3:  #c97b8a;
+    --focus:   #ffd699;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--case);
+    background-image:
+      radial-gradient(ellipse at 15% -10%, rgba(255,180,84,0.05), transparent 55%),
+      radial-gradient(ellipse at 95% 105%, rgba(79,184,171,0.04), transparent 55%);
+    color: var(--ink);
+    font-family: ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono", monospace;
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+  .unit { max-width: 1040px; margin: 0 auto; padding: 28px 20px 56px; }
+
+  .nameplate {
+    display: flex; align-items: baseline; justify-content: space-between;
+    flex-wrap: wrap; gap: 10px 24px;
+    padding: 0 4px 18px; border-bottom: 1px solid var(--hair); margin-bottom: 20px;
+  }
+  .wordmark {
+    font-family: ui-serif, "New York", Georgia, "Times New Roman", serif;
+    font-size: 27px; letter-spacing: 0.1em; font-weight: 500; color: var(--ink);
+    text-shadow: 0 1px 0 rgba(0,0,0,0.6), 0 0 20px rgba(255,180,84,0.10);
+  }
+  .wordmark small {
+    display: block; font-family: ui-monospace, monospace; font-size: 10.5px;
+    letter-spacing: 0.16em; color: var(--ink-dim); font-weight: 400; margin-top: 3px;
+  }
+  .help {
+    font-family: -apple-system, "Segoe UI", sans-serif; font-size: 12px;
+    color: var(--ink-dim); max-width: 400px; line-height: 1.55;
+  }
+
+  .transport {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 14px 22px; padding: 14px 4px 4px;
+  }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 9.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-dim); }
+  .field select {
+    background: var(--panel); border: 1px solid var(--hair); color: var(--ink);
+    font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 4px;
+  }
+  select:focus-visible, input:focus-visible, button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  button { font-family: inherit; cursor: pointer; }
+  .btn {
+    background: var(--panel); border: 1px solid var(--hair); color: var(--ink);
+    font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase; padding: 9px 14px; border-radius: 5px;
+  }
+  .btn:hover { border-color: var(--ink-dim); }
+  .btn-power { background: var(--needle); border-color: var(--needle); color: #1a1206; font-weight: 700; min-width: 96px; }
+  .btn-power.is-on { background: var(--panel); color: var(--needle); }
+
+  .panel {
+    position: relative; background: var(--panel); border: 1px solid var(--hair);
+    border-radius: 10px; padding: 18px 20px; margin-bottom: 14px;
+  }
+  .panel::before, .panel::after {
+    content: ""; position: absolute; top: 9px; width: 5px; height: 5px; border-radius: 50%;
+    background: var(--hair); box-shadow: inset 0 1px 1px rgba(0,0,0,0.5);
+  }
+  .panel::before { left: 9px; } .panel::after { right: 9px; }
+  .panel-title { font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-dim); margin: 0 0 12px; }
+
+  /* ---------- reel module ---------- */
+  .reel {
+    background: var(--panel-2); border: 1px solid var(--hair); border-radius: 8px;
+    padding: 14px 16px; margin-bottom: 12px; border-left: 3px solid var(--accent);
+  }
+  .reel:last-child { margin-bottom: 0; }
+  .reel[data-reel="0"] { --accent: var(--reel-1); }
+  .reel[data-reel="1"] { --accent: var(--reel-2); }
+  .reel[data-reel="2"] { --accent: var(--reel-3); }
+
+  .reel-head {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 10px;
+  }
+  .reel-name { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-dim); }
+  .reel-station {
+    font-size: 15px; color: var(--accent); letter-spacing: 0.06em; font-weight: 600;
+    min-width: 90px;
+  }
+  .reel-controls { display: flex; gap: 8px; }
+  .btn-lock, .btn-rewind {
+    background: transparent; border: 1px solid var(--hair); color: var(--ink-dim);
+    font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; padding: 7px 11px; border-radius: 5px;
+  }
+  .btn-lock.locked { background: var(--accent); border-color: var(--accent); color: #10120d; }
+  .btn-rewind:disabled { opacity: 0.35; cursor: default; }
+
+  .tuner-track { position: relative; margin: 22px 4px 8px; }
+  .tuner-scale { position: relative; height: 16px; margin-bottom: 4px; }
+  .tuner-tick {
+    position: absolute; top: 0; transform: translateX(-50%);
+    font-size: 9px; letter-spacing: 0.05em; color: var(--ink-dim); white-space: nowrap;
+  }
+  .tuner-slider {
+    -webkit-appearance: none; width: 100%; height: 4px; background: var(--hair);
+    border-radius: 2px; outline-offset: 4px;
+  }
+  .tuner-slider::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 14px; height: 18px; border-radius: 3px;
+    background: var(--needle); border: 1px solid #0009; margin-top: -7px;
+    box-shadow: 0 0 6px rgba(255,180,84,0.5);
+  }
+  .tuner-slider::-moz-range-thumb {
+    width: 14px; height: 18px; border-radius: 3px; background: var(--needle); border: 1px solid #0009;
+  }
+  .tuner-slider:disabled::-webkit-slider-thumb { background: var(--accent); box-shadow: none; }
+
+  .reel-meters { display: flex; gap: 18px; margin-top: 12px; flex-wrap: wrap; }
+  .meter-block { display: flex; flex-direction: column; gap: 4px; min-width: 120px; flex: 1; }
+  .meter-block label {
+    font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-dim);
+    display: flex; justify-content: space-between;
+  }
+  .meter-track { height: 6px; background: var(--case); border: 1px solid var(--hair); border-radius: 3px; overflow: hidden; }
+  .meter-fill { height: 100%; background: var(--accent); width: 0%; transition: width 80ms linear; }
+  .meter-fill.wear { background: linear-gradient(90deg, var(--accent), #e0524f); }
+
+  .knob-row { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; }
+  .knob { display: flex; flex-direction: column; gap: 3px; min-width: 110px; }
+  .knob label { display: flex; justify-content: space-between; font-size: 9px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-dim); }
+  .knob label span.v { color: var(--ink); font-variant-numeric: tabular-nums; }
+  input[type="range"] { -webkit-appearance: none; width: 100%; height: 3px; background: var(--hair); border-radius: 2px; }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%;
+    background: var(--accent); border: 2px solid var(--case); margin-top: -4.5px;
+  }
+  input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 2px solid var(--case); }
+
+  /* ---------- master ---------- */
+  .master-row { display: flex; gap: 22px; flex-wrap: wrap; align-items: flex-end; }
+  .scope { width: 220px; height: 64px; background: var(--case); border: 1px solid var(--hair); border-radius: 4px; }
+
+  .footnote {
+    font-family: -apple-system, "Segoe UI", sans-serif; font-size: 11px; color: var(--ink-dim);
+    line-height: 1.6; margin-top: 16px; padding: 0 4px;
+  }
+  .footnote code { font-family: ui-monospace, monospace; color: var(--ink); }
+</style>
+
+<div class="unit">
+  <div class="nameplate">
+    <div class="wordmark">CARRIER<small>signal instrument · tune · catch · let it decay</small></div>
+    <p class="help">Drag a reel's dial to search between stations — static fills the gaps. Press LOCK to catch whatever's nearest: it plays at full clarity and starts feeding its own tape loop, which darkens and hisses more the longer it runs. REWIND flushes the loop without fully releasing it.</p>
+  </div>
+
+  <div class="transport">
+    <button class="btn btn-power" id="powerBtn">Power</button>
+    <div class="field">
+      <label for="root">Key</label>
+      <select id="root"></select>
+    </div>
+  </div>
+
+  <div class="panel" id="reelsPanel">
+    <p class="panel-title">Reels</p>
+    <div id="reels"></div>
+  </div>
+
+  <div class="panel">
+    <p class="panel-title">Master</p>
+    <div class="master-row">
+      <div class="knob" style="min-width:140px">
+        <label>Volume <span class="v" id="mVolLbl">80</span></label>
+        <input type="range" id="mVol" min="0" max="100" value="80">
+      </div>
+      <div class="knob" style="min-width:140px">
+        <label>Distance <span class="v" id="mDistLbl">30%</span></label>
+        <input type="range" id="mDist" min="0" max="1" step="0.01" value="0.3">
+      </div>
+      <div class="field">
+        <label>Scope</label>
+        <canvas class="scope" id="scope" width="440" height="128"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <p class="footnote">
+    Grounded in <code>FINDINGS.md</code> — the recurring SIGNAL / DRONE / PULSE / MOTIF / RADIO / DRIFT
+    vocabulary shared by your sound-production region and your theoretical framework, the "Lost in
+    Transmission" installation, "fictional field recordings reimagined as ambient music," and your actual
+    hand practice of physically degrading tape loops. Six stations, none labeled by genre — you find them,
+    you don't program them. Synthesized live in the Web Audio API; nothing recorded, nothing external.
+  </p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ---------------- music theory ----------------
+  const ROOTS = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+  const SCALES = {
+    Major: [0,2,4,5,7,9,11],
+    Dorian: [0,2,3,5,7,9,10],
+    'Minor Pentatonic': [0,3,5,7,10],
+    Phrygian: [0,1,3,5,7,8,10],
+    'Natural Minor': [0,2,3,5,7,8,10],
+    'Whole Tone': [0,2,4,6,8,10],
+  };
+  let rootIndex = 9; // A
+
+  function freqForDegree(scaleName, degreeIndex, octaveBase) {
+    const scale = SCALES[scaleName];
+    const len = scale.length;
+    const oct = Math.floor(degreeIndex / len);
+    const semis = scale[((degreeIndex % len) + len) % len] + 12 * oct;
+    const midi = 12 * (octaveBase + 1) + rootIndex + semis;
+    return 440 * Math.pow(2, (midi - 69) / 12);
+  }
+
+  // ---------------- stations ----------------
+  const STATIONS = [
+    { id: 'signal', label: 'SIGNAL', pos: 8,  scale: 'Major',            octave: 4, voice: 'clean',    tick: 0.55 },
+    { id: 'pulse',  label: 'PULSE',  pos: 27, scale: 'Minor Pentatonic', octave: 2, voice: 'pulse',    tick: 0.28 },
+    { id: 'motif',  label: 'MOTIF',  pos: 46, scale: 'Dorian',           octave: 4, voice: 'lead',     tick: 0.55 },
+    { id: 'drift',  label: 'DRIFT',  pos: 62, scale: 'Phrygian',         octave: 3, voice: 'driftpad', tick: 1.1  },
+    { id: 'drone',  label: 'DRONE',  pos: 79, scale: 'Natural Minor',    octave: 2, voice: 'drone',    tick: 2.2  },
+    { id: 'radio',  label: 'RADIO',  pos: 93, scale: 'Whole Tone',       octave: 4, voice: 'broken',   tick: 0.35 },
+  ];
+
+  function nearestStation(dial) {
+    let best = STATIONS[0], bestDist = Infinity;
+    STATIONS.forEach(s => { const d = Math.abs(s.pos - dial); if (d < bestDist) { bestDist = d; best = s; } });
+    return { station: best, dist: bestDist };
+  }
+  function signalStrengthFor(dist) {
+    const sigma = 6.5;
+    return Math.exp(-(dist * dist) / (2 * sigma * sigma));
+  }
+
+  // ---------------- audio engine ----------------
+  let ctx = null, master, masterAnalyser, scopeData;
+  let convolver, distanceSend, distanceWet;
+  let noiseBuffer;
+  let poweredOn = false;
+
+  function buildImpulse(duration, decay) {
+    const rate = ctx.sampleRate;
+    const length = Math.max(1, Math.floor(rate * duration));
+    const imp = ctx.createBuffer(2, length, rate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = imp.getChannelData(ch);
+      for (let i = 0; i < length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, decay);
+    }
+    return imp;
+  }
+
+  function initAudio() {
+    if (ctx) return;
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    master = ctx.createGain();
+    master.gain.value = 0.8;
+    masterAnalyser = ctx.createAnalyser();
+    masterAnalyser.fftSize = 1024;
+    scopeData = new Uint8Array(masterAnalyser.fftSize);
+    master.connect(masterAnalyser);
+    masterAnalyser.connect(ctx.destination);
+
+    convolver = ctx.createConvolver();
+    convolver.buffer = buildImpulse(3.2, 2.6);
+    distanceSend = ctx.createGain();
+    distanceSend.gain.value = 0.3;
+    distanceWet = ctx.createGain();
+    distanceWet.gain.value = 1.0;
+    distanceSend.connect(convolver);
+    convolver.connect(distanceWet);
+    distanceWet.connect(master);
+
+    const nLen = ctx.sampleRate * 2.0;
+    noiseBuffer = ctx.createBuffer(1, nLen, ctx.sampleRate);
+    const nd = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < nLen; i++) nd[i] = Math.random() * 2 - 1;
+  }
+
+  // ---- voice synthesis, keyed by station.voice ----
+  function triggerVoice(voiceType, time, freq, bus, dur) {
+    switch (voiceType) {
+      case 'clean': {
+        const o1 = ctx.createOscillator(), o2 = ctx.createOscillator();
+        o1.type = 'sine'; o2.type = 'triangle'; o1.frequency.value = freq; o2.frequency.value = freq;
+        const filt = ctx.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.value = 2600;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, time);
+        g.gain.linearRampToValueAtTime(0.5, time + 0.02);
+        g.gain.linearRampToValueAtTime(0.0001, time + dur);
+        o1.connect(filt); o2.connect(filt); filt.connect(g).connect(bus);
+        o1.start(time); o2.start(time); o1.stop(time + dur + 0.05); o2.stop(time + dur + 0.05);
+        break;
+      }
+      case 'pulse': {
+        const o = ctx.createOscillator();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(freq * 1.6, time);
+        o.frequency.exponentialRampToValueAtTime(freq, time + 0.06);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.7, time);
+        g.gain.exponentialRampToValueAtTime(0.0001, time + Math.min(dur, 0.5));
+        o.connect(g).connect(bus);
+        o.start(time); o.stop(time + 0.55);
+        break;
+      }
+      case 'lead': {
+        const oA = ctx.createOscillator(), oB = ctx.createOscillator();
+        oA.type = 'sawtooth'; oB.type = 'sawtooth';
+        oA.frequency.value = freq; oB.frequency.value = freq;
+        oA.detune.value = -6; oB.detune.value = 6;
+        const filt = ctx.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.value = 1800; filt.Q.value = 3;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, time);
+        g.gain.linearRampToValueAtTime(0.42, time + 0.04);
+        g.gain.linearRampToValueAtTime(0.0001, time + dur);
+        oA.connect(filt); oB.connect(filt); filt.connect(g).connect(bus);
+        oA.start(time); oB.start(time); oA.stop(time + dur + 0.1); oB.stop(time + dur + 0.1);
+        break;
+      }
+      case 'driftpad': {
+        const o1 = ctx.createOscillator(), o2 = ctx.createOscillator();
+        o1.type = 'sawtooth'; o2.type = 'sawtooth';
+        o1.frequency.value = freq; o2.frequency.value = freq;
+        const wander = (Math.random() * 2 - 1) * 14;
+        o2.detune.setValueAtTime(wander, time);
+        o2.detune.linearRampToValueAtTime(-wander, time + dur);
+        const filt = ctx.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.value = 1100;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, time);
+        g.gain.linearRampToValueAtTime(0.38, time + dur * 0.3);
+        g.gain.linearRampToValueAtTime(0.0001, time + dur);
+        o1.connect(filt); o2.connect(filt); filt.connect(g).connect(bus);
+        o1.start(time); o2.start(time); o1.stop(time + dur + 0.1); o2.stop(time + dur + 0.1);
+        break;
+      }
+      case 'drone': {
+        const oscs = [0, 7, 12].map((semi, i) => {
+          const o = ctx.createOscillator();
+          o.type = i === 1 ? 'sawtooth' : 'sine';
+          o.frequency.value = freq * Math.pow(2, semi / 12);
+          o.detune.value = (i - 1) * 5;
+          return o;
+        });
+        const filt = ctx.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.value = 700;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, time);
+        g.gain.linearRampToValueAtTime(0.3, time + dur * 0.4);
+        g.gain.linearRampToValueAtTime(0.0001, time + dur);
+        oscs.forEach(o => { o.connect(filt); o.start(time); o.stop(time + dur + 0.2); });
+        filt.connect(g).connect(bus);
+        break;
+      }
+      case 'broken': {
+        const grains = 2 + Math.floor(Math.random() * 3);
+        for (let i = 0; i < grains; i++) {
+          const gt = time + i * (dur / grains) * Math.random();
+          const o = ctx.createOscillator();
+          o.type = Math.random() < 0.5 ? 'square' : 'sawtooth';
+          o.frequency.value = freq * (0.98 + Math.random() * 0.04);
+          const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900 + Math.random() * 1800; bp.Q.value = 6;
+          const gg = ctx.createGain();
+          const gd = 0.03 + Math.random() * 0.05;
+          gg.gain.setValueAtTime(0.0001, gt);
+          gg.gain.linearRampToValueAtTime(0.35, gt + 0.005);
+          gg.gain.linearRampToValueAtTime(0.0001, gt + gd);
+          o.connect(bp).connect(gg).connect(bus);
+          o.start(gt); o.stop(gt + gd + 0.02);
+        }
+        break;
+      }
+    }
+  }
+
+  // ---------------- reels ----------------
+  const REEL_COUNT = 3;
+  const reels = [];
+
+  function makeReel(index) {
+    const r = {
+      index, dial: 20 + index * 25, locked: false, lockedStation: null,
+      degradeTimer: null, tickTimer: null, wear: 0,
+      dryGain: null, tapeDelay: null, tapeFilter: null, tapeFeedback: null,
+      tapeSaturator: null, tapeWetGain: null, noiseInject: null,
+      staticSrc: null, staticFilter: null, staticGain: null,
+      out: null,
+    };
+    return r;
+  }
+
+  function wireReelAudio(r) {
+    r.out = ctx.createGain(); r.out.gain.value = 0.9;
+    r.out.connect(master);
+    r.out.connect(distanceSend);
+
+    r.dryGain = ctx.createGain(); r.dryGain.gain.value = 1.0;
+    r.dryGain.connect(r.out);
+
+    // tape loop (always wired, feedback 0 until locked)
+    r.tapeDelay = ctx.createDelay(3.0); r.tapeDelay.delayTime.value = 1.6;
+    r.tapeFilter = ctx.createBiquadFilter(); r.tapeFilter.type = 'lowpass'; r.tapeFilter.frequency.value = 8000;
+    r.tapeSaturator = ctx.createWaveShaper();
+    const curve = new Float32Array(256);
+    for (let i = 0; i < 256; i++) { const x = (i / 255) * 2 - 1; curve[i] = Math.tanh(x * 1.6); }
+    r.tapeSaturator.curve = curve;
+    r.tapeFeedback = ctx.createGain(); r.tapeFeedback.gain.value = 0;
+    r.noiseInject = ctx.createGain(); r.noiseInject.gain.value = 0;
+    r.tapeWetGain = ctx.createGain(); r.tapeWetGain.gain.value = 0.9;
+
+    r.dryGain.connect(r.tapeDelay);
+    r.tapeDelay.connect(r.tapeFilter);
+    r.tapeFilter.connect(r.tapeSaturator);
+    r.tapeSaturator.connect(r.tapeFeedback);
+    r.tapeFeedback.connect(r.tapeDelay);
+    r.tapeDelay.connect(r.tapeWetGain);
+    r.tapeWetGain.connect(r.out);
+
+    const noiseSrc = ctx.createBufferSource();
+    noiseSrc.buffer = noiseBuffer; noiseSrc.loop = true;
+    const noiseFilt = ctx.createBiquadFilter(); noiseFilt.type = 'bandpass'; noiseFilt.frequency.value = 2500; noiseFilt.Q.value = 0.7;
+    const noiseGain = ctx.createGain(); noiseGain.gain.value = 0;
+    noiseSrc.connect(noiseFilt).connect(noiseGain).connect(r.out);
+    noiseSrc.connect(r.noiseInject);
+    r.noiseInject.connect(r.tapeFilter);
+    noiseSrc.start();
+    r.staticSrc = noiseSrc; r.staticFilter = noiseFilt; r.staticGain = noiseGain;
+  }
+
+  function startReelTicking(r) {
+    function tick() {
+      const nearest = r.locked ? { station: r.lockedStation, dist: 0 } : nearestStation(r.dial);
+      const strength = r.locked ? 1 : signalStrengthFor(nearest.dist);
+      const st = nearest.station;
+      const now = ctx.currentTime;
+      const deg = Math.round((Math.random() - 0.5) * 4);
+      const freq = freqForDegree(st.scale, deg, st.octave);
+      const dur = st.tick * (0.85 + Math.random() * 0.3);
+      const vel = 0.15 + strength * 0.85;
+      const grainBus = ctx.createGain();
+      grainBus.gain.value = vel;
+      grainBus.connect(r.dryGain);
+      triggerVoice(st.voice, now + 0.01, freq, grainBus, dur);
+      r.staticGain.gain.setTargetAtTime((1 - strength) * (r.locked ? 0.03 : 0.4) + 0.02, now, 0.15);
+      updateReelUI(r, st, strength);
+      r.tickTimer = setTimeout(tick, st.tick * 1000 * (0.9 + Math.random() * 0.2));
+    }
+    tick();
+  }
+
+  function lockReel(r) {
+    const near = nearestStation(r.dial);
+    r.locked = true;
+    r.lockedStation = near.station;
+    r.wear = 0;
+    const now = ctx.currentTime;
+    r.tapeFeedback.gain.setTargetAtTime(0.74, now, 0.25);
+    r.tapeFilter.frequency.setTargetAtTime(8000, now, 0.05);
+    r.noiseInject.gain.setTargetAtTime(0, now, 0.05);
+    clearInterval(r.degradeTimer);
+    r.degradeTimer = setInterval(() => {
+      const now2 = ctx.currentTime;
+      const nextFreq = Math.max(320, r.tapeFilter.frequency.value * 0.92);
+      r.tapeFilter.frequency.setTargetAtTime(nextFreq, now2, 0.4);
+      const nextNoise = Math.min(0.22, r.noiseInject.gain.value + 0.012);
+      r.noiseInject.gain.setTargetAtTime(nextNoise, now2, 0.4);
+      r.wear = Math.min(1, r.wear + 0.045);
+    }, 1400);
+  }
+
+  function unlockReel(r) {
+    r.locked = false;
+    r.lockedStation = null;
+    const now = ctx.currentTime;
+    r.tapeFeedback.gain.setTargetAtTime(0, now, 0.6);
+    clearInterval(r.degradeTimer);
+    setTimeout(() => {
+      if (!r.locked) { r.tapeFilter.frequency.value = 8000; r.noiseInject.gain.value = 0; r.wear = 0; }
+    }, 1800);
+  }
+
+  function rewindReel(r) {
+    if (!r.locked) return;
+    const now = ctx.currentTime;
+    r.tapeFeedback.gain.setTargetAtTime(0, now, 0.05);
+    r.tapeFeedback.gain.setTargetAtTime(0.74, now + 0.16, 0.08);
+    r.tapeFilter.frequency.setTargetAtTime(Math.min(8000, r.tapeFilter.frequency.value * 1.7), now, 0.08);
+    r.noiseInject.gain.setTargetAtTime(r.noiseInject.gain.value * 0.4, now, 0.08);
+    r.wear = Math.max(0, r.wear - 0.35);
+  }
+
+  // ---------------- UI ----------------
+  function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; }
+
+  function renderReels() {
+    const wrap = document.getElementById('reels');
+    wrap.innerHTML = '';
+    for (let i = 0; i < REEL_COUNT; i++) {
+      const r = reels[i];
+      const box = el('div', 'reel'); box.dataset.reel = i;
+
+      const head = el('div', 'reel-head');
+      head.appendChild(el('span', 'reel-name', 'Reel ' + (i + 1)));
+      const stationLbl = el('span', 'reel-station', '—'); stationLbl.id = 'station-' + i;
+      head.appendChild(stationLbl);
+      const controls = el('div', 'reel-controls');
+      const lockBtn = el('button', 'btn-lock', 'Lock'); lockBtn.id = 'lock-' + i;
+      const rewindBtn = el('button', 'btn-rewind', 'Rewind'); rewindBtn.id = 'rewind-' + i; rewindBtn.disabled = true;
+      lockBtn.addEventListener('click', () => {
+        initAudio();
+        if (!r.locked) { lockReel(r); lockBtn.textContent = 'Release'; lockBtn.classList.add('locked'); rewindBtn.disabled = false; slider.disabled = true; }
+        else { unlockReel(r); lockBtn.textContent = 'Lock'; lockBtn.classList.remove('locked'); rewindBtn.disabled = true; slider.disabled = false; }
+      });
+      rewindBtn.addEventListener('click', () => rewindReel(r));
+      controls.appendChild(lockBtn); controls.appendChild(rewindBtn);
+      head.appendChild(controls);
+      box.appendChild(head);
+
+      const track = el('div', 'tuner-track');
+      const scale = el('div', 'tuner-scale');
+      STATIONS.forEach(s => {
+        const tick = el('div', 'tuner-tick', s.label);
+        tick.style.left = s.pos + '%';
+        scale.appendChild(tick);
+      });
+      track.appendChild(scale);
+      const slider = document.createElement('input');
+      slider.type = 'range'; slider.className = 'tuner-slider'; slider.min = 0; slider.max = 100; slider.value = r.dial;
+      slider.addEventListener('input', () => { r.dial = parseFloat(slider.value); });
+      track.appendChild(slider);
+      box.appendChild(track);
+
+      const meters = el('div', 'reel-meters');
+      const sigBlock = el('div', 'meter-block', '<label>Signal <span></span></label><div class="meter-track"><div class="meter-fill" id="sig-' + i + '"></div></div>');
+      const wearBlock = el('div', 'meter-block', '<label>Wear <span></span></label><div class="meter-track"><div class="meter-fill wear" id="wear-' + i + '"></div></div>');
+      meters.appendChild(sigBlock); meters.appendChild(wearBlock);
+      box.appendChild(meters);
+
+      const knobs = el('div', 'knob-row');
+      const volKnob = el('div', 'knob', '<label>Level <span class="v">90</span></label>');
+      const volInput = document.createElement('input');
+      volInput.type = 'range'; volInput.min = 0; volInput.max = 100; volInput.value = 90;
+      volInput.addEventListener('input', () => { volKnob.querySelector('.v').textContent = volInput.value; if (r.out) r.out.gain.value = volInput.value / 100; });
+      volKnob.appendChild(volInput); knobs.appendChild(volKnob);
+      box.appendChild(knobs);
+
+      wrap.appendChild(box);
+    }
+  }
+
+  function updateReelUI(r, station, strength) {
+    const lbl = document.getElementById('station-' + r.index);
+    if (lbl) lbl.textContent = station.label;
+    const sig = document.getElementById('sig-' + r.index);
+    if (sig) sig.style.width = Math.round(strength * 100) + '%';
+    const wear = document.getElementById('wear-' + r.index);
+    if (wear) wear.style.width = Math.round(r.wear * 100) + '%';
+  }
+
+  function drawScope() {
+    const canvas = document.getElementById('scope');
+    const c2d = canvas.getContext('2d');
+    if (!c2d) return;
+    function frame() {
+      if (!ctx || !poweredOn) return;
+      masterAnalyser.getByteTimeDomainData(scopeData);
+      c2d.fillStyle = 'rgba(11,13,10,0.35)';
+      c2d.fillRect(0, 0, canvas.width, canvas.height);
+      c2d.strokeStyle = '#ffb454';
+      c2d.lineWidth = 1.5;
+      c2d.beginPath();
+      const slice = canvas.width / scopeData.length;
+      for (let i = 0; i < scopeData.length; i++) {
+        const v = scopeData[i] / 128 - 1;
+        const y = canvas.height / 2 + v * canvas.height * 0.42;
+        const x = i * slice;
+        if (i === 0) c2d.moveTo(x, y); else c2d.lineTo(x, y);
+      }
+      c2d.stroke();
+      requestAnimationFrame(frame);
+    }
+    frame();
+  }
+
+  function wireTransport() {
+    const powerBtn = document.getElementById('powerBtn');
+    powerBtn.addEventListener('click', () => {
+      initAudio();
+      if (!poweredOn) {
+        poweredOn = true;
+        if (ctx.state === 'suspended') ctx.resume();
+        reels.forEach(r => { if (!r.out) { wireReelAudio(r); } });
+        reels.forEach(r => { clearTimeout(r.tickTimer); startReelTicking(r); });
+        drawScope();
+        powerBtn.textContent = 'Power (on)';
+        powerBtn.classList.add('is-on');
+      } else {
+        poweredOn = false;
+        reels.forEach(r => { clearTimeout(r.tickTimer); clearInterval(r.degradeTimer); });
+        ctx.suspend();
+        powerBtn.textContent = 'Power';
+        powerBtn.classList.remove('is-on');
+      }
+    });
+
+    const rootSel = document.getElementById('root');
+    ROOTS.forEach((r, i) => { const o = document.createElement('option'); o.value = i; o.textContent = r; if (i === rootIndex) o.selected = true; rootSel.appendChild(o); });
+    rootSel.addEventListener('change', () => { rootIndex = parseInt(rootSel.value, 10); });
+
+    const mVol = document.getElementById('mVol');
+    mVol.addEventListener('input', () => { document.getElementById('mVolLbl').textContent = mVol.value; if (master) master.gain.value = mVol.value / 100; });
+    const mDist = document.getElementById('mDist');
+    mDist.addEventListener('input', () => { document.getElementById('mDistLbl').textContent = Math.round(mDist.value * 100) + '%'; if (distanceSend) distanceSend.gain.value = parseFloat(mDist.value); });
+  }
+
+  for (let i = 0; i < REEL_COUNT; i++) reels.push(makeReel(i));
+  renderReels();
+  wireTransport();
+})();
+</script>
