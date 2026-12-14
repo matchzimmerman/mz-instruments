@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TENSION / SOUNDING 002 • MZ.SONIC-LAB</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#151613;color:#efeadd;font:12px 'Courier New',monospace;--a:#ff6230;--m:#a2cabe;--line:#484942}
+main{max-width:1190px;margin:auto;padding:20px 3%}header,nav,footer,.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header,footer,.row{justify-content:space-between}
+header{border-top:4px solid var(--a);padding:13px 0;letter-spacing:1px}b,output{color:var(--a)}small,footer{color:#b8b9ad;letter-spacing:1px;font-size:11px}
+h1{font:bold clamp(36px,5vw,72px)/1 Arial,sans-serif;margin:0;letter-spacing:-.065em}sup{font:14px monospace;letter-spacing:0;color:var(--a);vertical-align:top}
+button,select{font:inherit;color:inherit;background:#242520;border:1px solid #53544b;border-radius:2px;padding:9px;cursor:pointer;touch-action:none}
+button:hover,select:hover{border-color:#eee}button.on,#power{background:var(--a);color:#171714;border-color:var(--a)}#power.on{background:var(--m);border-color:var(--m)}
+button:disabled{opacity:.4}nav{margin:14px 0 9px}nav label{display:flex;align-items:center;gap:6px}#status{margin-left:auto;color:var(--m)}
+#bed{position:relative;height:clamp(230px,35vh,420px);background:#0c100e;border:1px solid #636459;touch-action:none;user-select:none;cursor:crosshair}
+canvas{width:100%;height:100%;display:block}#keys{display:grid;grid-template-columns:repeat(8,1fr);position:absolute;inset:auto 0 0;pointer-events:none}
+#keys span{text-align:center;padding:9px 0;border-top:1px solid var(--line);background:#242520;border-right:1px solid var(--line);font-size:14px}
+#keys i{font:12px monospace;color:var(--m);margin-left:9px}#keys .on,#keys .on i{background:var(--a);color:#141511}
+#fx{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0 18px}#fx button{user-select:none}kbd{color:var(--a);font-weight:bold;margin-right:10px}.on kbd{color:inherit}
+section{display:grid;grid-template-columns:1fr 1fr 1.32fr;gap:26px}article{border-top:1px solid var(--line);min-width:0}h3{font:12px monospace;letter-spacing:1.6px;color:var(--m)}
+.slider{display:grid;grid-template-columns:64px 1fr 26px;align-items:center;gap:10px;height:32px}
+input{width:100%;accent-color:var(--a);min-width:0;margin:0;cursor:pointer}output{text-align:right}#matrix .row{display:grid;grid-template-columns:1fr 12px 1fr 1fr 28px;gap:4px;margin-bottom:5px}#matrix select{min-width:0;width:100%;padding:6px 3px}
+footer{border-top:1px solid var(--line);margin-top:17px;padding:12px 0;line-height:1.6}summary{cursor:pointer;color:var(--m)}p{line-height:1.6;max-width:80ch}a{color:var(--m)}
+@media(max-width:800px){section{grid-template-columns:1fr 1fr;gap:12px}article:last-child{grid-column:1/-1}#keys i{display:block;margin:3px 0 0}#fx button{padding:9px 2px}kbd{display:block;margin:0 0 5px}.slider{grid-template-columns:1fr auto;gap:2px;height:43px}.slider input{grid-row:2;grid-column:1/-1}#status{margin:0}header{font-size:10px}nav{gap:5px}nav label{font-size:10px}button,select{padding:7px}}
+#deck{display:grid;grid-template-columns:1.6fr repeat(3,1fr);align-items:center;gap:18px;background:#242520;border-top:2px solid var(--a);padding:10px 14px}
+#deck label{display:grid;grid-template-columns:auto auto;gap:4px;color:var(--m)}#deck input{grid-column:1/-1}
+#deck button{font-weight:bold;letter-spacing:1px;border-color:var(--a)}
+#hint{margin:9px 0 12px;color:#e4dece;line-height:1.6}
+#pin{float:right;padding:1px 8px}
+#keys .heavy{box-shadow:inset 0 4px #ffd599}
+@media(max-width:700px){#deck{grid-template-columns:1fr 1fr;gap:10px}#pin{float:none}#hint{font-size:11px}}
+</style>
+<main>
+<header><strong>MZ.SONIC-LAB &nbsp; / &nbsp; <b>002</b></strong><small>HARIL &nbsp; × &nbsp; ASTRA &nbsp; / &nbsp; EXPERIMENT</small></header>
+<div class="row"><h1>TENSION <sup> / SOUNDING</sup></h1><div class="row"><button id="power">▶ ARM AUDIO</button><button id="rec">● REC</button><button id="stop">ESC / KILL</button></div></div>
+<nav><label>WIRE <select id="body"></select></label><label>ROOT <select id="root"></select></label><select aria-label="Scale" id="scale"></select><select aria-label="Octave" id="oct"></select><span id="status" role="status">READY / STRIKE TO START</span></nav>
+<div id="deck"><button id="weight">SPACE / WEIGHT</button>
+<label>DEPTH<output id="depthValue">70</output><input id="depth" type="range" value="70"></label>
+<label>DECAY<output id="decayValue">47</output><input id="decay" type="range" value="47"></label>
+<label>TRAVEL<output id="travelValue">55</output><input id="travel" type="range" value="55"></label></div>
+<div id="hint"><button id="pin">B / LATCH OFF</button>Play <b>1–8</b> for wire. Hold <b>SPACE</b> before a strike to give it weight. Wider jumps throw more echo.</div>
+<div id="bed" aria-label="Strum horizontally. Move up for stronger pressure."><canvas></canvas><div id="keys"></div></div>
+<div id="fx"></div>
+<section><article><h3>01 / MATERIAL</h3><div id="material"></div></article><article><h3>02 / FIELD</h3><div id="field"></div></article><article><h3>03 / PATCH BAY</h3><div id="matrix"></div></article></section>
+<footer><span>1–8 STRIKE &nbsp; / &nbsp; DRAG ACROSS TO RAKE &nbsp; / &nbsp; ↑ PRESSURE</span><span id="meter">STEREO &nbsp; L ─── R</span><a id="take" hidden></a><a id="metal" hidden></a><a id="low" hidden></a></footer>
+<details><summary>FIELD NOTES &nbsp; + &nbsp; SIGNAL PATH</summary>
+<p>Hold SPACE or touch WEIGHT to engage the centered body on new hits. B latches it. While latched, Space temporarily removes it. Let go and previous hits still ring. DEPTH sets body level. DECAY sets the length of the pulse. TRAVEL sends more signal into the echo on longer jumps made within a second. At zero, the original wire echo returns. For the 001 sound set TRAVEL to zero and leave WEIGHT off.</p>
+<p>Weighted hits excite a single low mode. Each fresh weighted strike retunes it to the played pitch folded into 32–65 Hz. Unweighted hits leave its decay alone. The orange trace below the wires is the actual centered signal. LOCK freezes only wire audio. The body stays playable.</p>
+<p>Strike with 1–8 or drag across the wires. Higher contacts hit harder. Hold a wire to feed friction. The mint lines show vibration in each delay loop, including unplayed neighbors. Orange marks your fingers. Move a held finger vertically to change pressure.</p>
+<p>Hold J for sustained bow pressure on held strings, K to slacken the entire bridge by one octave, L to lock the last 360 ms of stereo sound, or ; to damp the strings. The live body keeps moving behind the lock. ESC empties the body and delay memory. Recording stays open until stopped.</p>
+<p>Bridge transfers vibration. Glass preserves high frequencies. Tail controls loss. Grain feeds held wires. Drift moves the stereo pickups. Space returns opposite-channel reflections. Patch any three sources to the same or different targets. Energy follows the body, touch reads maximum pressure, sway follows drift speed and wander is smooth aperiodic noise. Negative amounts invert the source. Sliders show base values. Changing wire resets patches and leaves tuning and output intact.</p>
+<p>REC captures up to 120 seconds. Stop, then download MIX, WIRE and BODY individually. Place WIRE and BODY at the same start time at unity gain to reconstruct MIX. Download before starting another take. No microphone, samples, clock or automated notes.</p></details>
+</main>
+<script id="processor" type="text/plain">
+class Bridge extends AudioWorkletProcessor {
+ constructor(){
+  super()
+  this.s=Array.from({length:8},()=>({buf:new Float32Array(8192),p:0,low:0,touch:0,burst:0,d:0,env:0}))
+  this.n=Math.round(sampleRate*.36)
+  this.tape=new Float32Array(this.n*2)
+  this.echo=new Float32Array(Math.round(sampleRate*.197)*2)
+  this.t=this.e=this.phase=this.wander=this.goal=this.tick=this.mix=this.energy=0
+  this.seed=4837
+  this.mode=0;this.hz=44;this.mass=0;this.impulse=0;this.lift=0
+  this.last=-1;this.age=2;this.throw=0;this.gain=0
+  this.trace=new Float32Array(192);this.head=0
+  this.mod=new Float64Array(8)
+  this.scope=new Float32Array(8*96)
+  this.port.onmessage=({data:m})=>{
+   if(m.params)this.cfg=m
+   if(m.key!=null){
+    let a=this.s[m.key]
+    a.touch=m.value
+    if(m.hit){
+     this.throw=this.age<1?Math.abs(m.key-this.last)/7:0
+     this.last=m.key;this.age=0
+     if(m.heavy){
+      this.hz=this.cfg.freq[m.key]
+      while(this.hz>65.41)this.hz*=.5
+      while(this.hz<32.7)this.hz*=2
+      this.impulse=m.value;this.lift=1
+     }
+     a.burst=Math.ceil(sampleRate/this.cfg.freq[m.key]);a.env=m.value}
+   }
+   if(m.fx){
+    if(m.fx[2]&&!this.fx[2])this.seam=this.t
+    this.fx=m.fx
+   }
+   if(m.kill){
+    for(let a of this.s){a.buf.fill(0);a.low=a.touch=a.burst=a.env=0}
+    this.mass=this.mode=this.impulse=this.lift=this.throw=0;this.age=2;this.trace.fill(0)
+    this.tape.fill(0);this.echo.fill(0);this.energy=this.mix=0
+    this.fx=[0,0,0,0];this.xl=this.xr=this.yl=this.yr=0
+   }
+   if(m.rec===true){this.record=true;this.chunk=new Float32Array(16384);this.idx=0;this.frames=0}
+   if(m.rec===false&&this.record)this.finish()
+  }
+  this.fx=[0,0,0,0];this.xl=this.xr=this.yl=this.yr=0
+ }
+ finish(){this.record=false;this.port.postMessage({end:true,pcm:this.chunk.slice(0,this.idx)})}
+ random(){let x=this.seed;x^=x<<13;x^=x>>>17;x^=x<<5;this.seed=x;return x/2147483648}
+ process(_,outputs){
+  if(!this.cfg)return true
+  const [L,R]=outputs[0], {params,patch,freq}=this.cfg, v=this.mod, s=this.s
+  const [bow,bend,lock,mute]=this.fx, dt=L.length/sampleRate
+  this.phase+=dt*(.08+params[5]*4)
+  if(this.tick%79===0)this.goal=this.random()
+  this.wander+=(this.goal-this.wander)*dt*6
+  let pressure=0
+  for(let a of s)pressure=Math.max(pressure,a.touch)
+  v.set(params)
+  for(let [src,dst,amt] of patch){
+   let x=src===0?this.energy:src===1?pressure:src===2?Math.sin(this.phase):this.wander
+   v[dst]+=amt*x
+  }
+  for(let i=0;i<8;i++)v[i]=Math.min(1,Math.max(0,v[i]))
+  const [couple,glass,tail,grain,width,drift,space,level]=v
+  const bright=.24+.75*glass,link=.45*couple, friction=.006*grain*grain+(bow?.042:0)
+  for(let i=0;i<8;i++){
+   let a=s[i], pan=width*(.72*(i/3.5-1)+.28*Math.sin(this.phase+i*1.8))
+   a.l=Math.sqrt(.5-.5*pan);a.r=Math.sqrt(.5+.5*pan)
+   a.target=Math.min(8189,sampleRate*(bend?2:1)/freq[i]-(1-bright)/bright)
+   if(!a.d)a.d=a.target
+   a.loss=mute?.09:Math.exp(-6.91/(freq[i]*(.16+tail*tail*17)))
+  }
+  let peak=0
+  this.age+=dt
+  const [depth,decay,travel]=this.cfg.body||[0,0,0]
+  const fall=Math.exp(-6.91/(sampleRate*(.24+2.8*decay*decay)))
+  const relax=Math.exp(-1/(.022*sampleRate)),attack=Math.exp(-1/(.003*sampleRate))
+  const throwFall=Math.exp(-1/(.19*sampleRate))
+  const omega=2*Math.PI*this.hz/sampleRate
+  for(let j=0;j<L.length;j++){
+   let mean=0,left=0,right=0
+   for(let i=0;i<8;i++){
+    const a=s[i],b=a.buf
+    a.d+=(a.target-a.d)*.002
+    let q=a.p-a.d+8192,k=q|0
+    let z=b[k&8191]+(q-k)*(b[(k+1)&8191]-b[k&8191])
+    a.low+=bright*(z-a.low)
+    mean+=a.low*.125
+    left+=a.low*a.l;right+=a.low*a.r
+   }
+   // Convex bridge scattering. Every trip loses energy with the exciter off.
+   for(let i=0;i<8;i++){
+    let a=s[i],z=a.low+link*(mean-a.low)
+    let input=a.touch*friction
+    if(a.burst>0){input+=.78*a.env;a.burst--}
+    z=z*a.loss+(input&&!mute?this.random()*input:0)
+    a.buf[a.p]=z/(1+.055*Math.abs(z))
+    a.p=(a.p+1)&8191
+   }
+   // DC rejection precedes cross-feedback and tape.
+   this.yl=left-this.xl+.996*this.yl;this.xl=left
+   this.yr=right-this.xr+.996*this.yr;this.xr=right
+   let l=this.yl+space*this.echo[this.e+1],r=this.yr+space*this.echo[this.e]
+   // Only the new send changes with distance. Feedback gain stays fixed.
+   const add=travel*this.throw*1.3
+   this.throw*=throwFall
+   this.echo[this.e]=.64*(l+add*this.yl);this.echo[this.e+1]=.64*(r+add*this.yr)
+   this.e=(this.e+2)%this.echo.length
+   peak=Math.max(peak,Math.abs(this.yl),Math.abs(this.yr))
+   this.mix+=((lock?1:0)-this.mix)*.005
+   let t=this.t
+   let distance=Math.abs(t-(this.seam||0))
+   let fade=Math.min(1,Math.min(distance,this.tape.length-distance)/(.006*sampleRate))
+   let u=l+(fade*this.tape[t]-l)*this.mix,w=r+(fade*this.tape[t+1]-r)*this.mix
+   if(!lock){this.tape[t]=l;this.tape[t+1]=r}
+   this.t=(t+2)%this.tape.length
+   // Continuous phase and a short velocity envelope avoid hard retrigger edges.
+   this.mode=(this.mode+omega*(1+1.7*this.lift))%6.283185307179586
+   this.lift*=relax
+   this.mass=mute?this.mass*.97:Math.max(this.mass*fall,this.impulse*(1-attack)+this.mass*attack)
+   this.impulse*=mute?.9:fall
+   this.gain+=(depth-this.gain)*.002
+   const body=.72*this.mass*this.gain*level*(Math.sin(this.mode)+.21*Math.sin(2*this.mode))
+   const wireL=.84*Math.tanh(1.7*u)*level,wireR=.84*Math.tanh(1.7*w)*level
+   const trim=Math.min(1,.84/Math.max(1e-9,Math.abs(wireL+body),Math.abs(wireR+body),Math.abs(body),Math.abs(wireL),Math.abs(wireR)))
+   const center=body*trim
+   if(j%8===0){this.trace[this.head]=center;this.head=(this.head+1)%192}
+   L[j]=wireL*trim+center;R[j]=wireR*trim+center
+   if(this.record){
+    this.chunk[this.idx++]=L[j];this.chunk[this.idx++]=R[j];this.chunk[this.idx++]=center;this.chunk[this.idx++]=0
+    if(this.idx===16384){this.port.postMessage({pcm:this.chunk},[this.chunk.buffer]);this.chunk=new Float32Array(16384);this.idx=0}
+    if(++this.frames>=120*sampleRate)this.finish()
+   }
+  }
+  this.energy=Math.max(Math.min(1,peak*2),this.energy*.98)
+  if(++this.tick%12===0){
+   for(let i=0;i<8;i++)for(let j=0;j<96;j++){
+    let a=s[i];this.scope[i*96+j]=a.buf[(a.p-1-Math.floor(j*a.d/96))&8191]
+   }
+   this.port.postMessage({scope:this.scope,trace:this.trace,head:this.head,lr:[L,R].map(c=>Math.max(...c.map(Math.abs)))})
+  }
+  return true
+ }
+}
+registerProcessor('bridge',Bridge)
+</script>
+<script>
+'use strict'
+const $=id=>document.getElementById(id)
+const names='C C♯ D D♯ E F F♯ G G♯ A A♯ B'.split(' ')
+const scales={'DORIAN':[0,2,3,5,7,9,10,12],'PHRYGIAN':[0,1,3,5,7,8,10,12],'MAJOR':[0,2,4,5,7,9,11,12],'PENTA':[0,3,5,7,10,12,15,17],'CHROMATIC':[0,1,2,3,4,5,6,7]}
+const bodies={
+ 'WIRE':[[6,85,66,42,89,28,35],[[0,1,12],[1,6,18],[3,4,9]]],
+ 'FELT':[[2,17,35,18,64,10,13],[[1,1,22],[0,6,-10],[2,4,12]]],
+ 'SWARM':[[21,79,90,90,80,86,78],[[2,0,18],[3,1,28],[0,4,-40]]],
+ 'HOLLOW':[[3,54,92,57,95,41,86],[[3,0,3],[1,3,36],[2,6,13]]]
+}
+function options(el,arr,index=0){arr.forEach((v,i)=>el.add(new Option(v,i)));el.selectedIndex=index}
+options($('root'),names,2);options($('scale'),Object.keys(scales));options($('oct'),['OCT 1','OCT 2','OCT 3','OCT 4'],1);options($('body'),Object.keys(bodies))
+// EMBER tuning convention
+function midiToFreq(midi) { return 440 * Math.pow(2, (midi - 69) / 12); }
+const labels=['BRIDGE','GLASS','TAIL','GRAIN','WIDTH','DRIFT','SPACE','LEVEL']
+let sliders=labels.map((label,i)=>{
+ let el=document.createElement('label')
+ el.className='slider';el.innerHTML=label+'<input type="range" value="55"><output>55</output>'
+ $(i<4?'material':'field').append(el)
+ return el.querySelector('input')
+})
+let rows=[0,1,2].map(i=>{
+ let el=document.createElement('div');el.className='row'
+ el.innerHTML='<select aria-label="Source"></select>→<select aria-label="Target"></select><input aria-label="Depth" type="range" min="-100" max="100"><output></output>'
+ $('matrix').append(el)
+ let [src,dst,amt]=el.querySelectorAll('select,input')
+ options(src,['ENERGY','TOUCH','SWAY','WANDER']);options(dst,labels.slice(0,7))
+ return [src,dst,amt]
+})
+let node,ctx,loading,recording=false,chunks=[[],[],[]],urls=[]
+const gate=new Set(),weighted=new Set()
+let latched=false
+function active(){return latched!==!!gate.size}
+function panel(){
+ $('weight').className=active()?'on':''
+ $('weight').textContent=active()?'SPACE / WEIGHT ON':'SPACE / ADD WEIGHT'
+ $('pin').textContent='B / LATCH '+(latched?'ON':'OFF')
+ $('pin').className=latched?'on':''
+}
+$('pin').onclick=()=>{latched=!latched;panel()}
+$('weight').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);gate.add(e.pointerId);panel()}
+panel()
+const waiting=new Map(), held=new Map(), effects=new Map(), fxKeys=['KeyJ','KeyK','KeyL','Semicolon']
+function send(m){node?.port.postMessage(m)}
+function config(){
+ let notes=Object.values(scales)[$('scale').value].map(i=>i+Number($('root').value)+12*(2+Number($('oct').value)))
+ $('keys').innerHTML=notes.map((n,i)=>'<span>'+(i+1)+'<i>'+names[n%12]+(Math.floor(n/12)-1)+'</i></span>').join('')
+ for(let e of document.querySelectorAll('input'))if(e.nextElementSibling)e.nextElementSibling.value=e.value
+ const body=['depth','decay','travel'].map(id=>{let value=$(id).value;$(id+'Value').textContent=value;return value/100})
+ send({body,params:sliders.map(e=>e.value/100),patch:rows.map(([a,b,c])=>[+a.value,+b.value,c.value/100]),freq:notes.map(midiToFreq)})
+ lights()
+}
+function preset(){
+ let [vals,routes]=Object.values(bodies)[$('body').value]
+ vals.forEach((x,i)=>sliders[i].value=x)
+ routes.forEach((r,i)=>r.forEach((x,j)=>rows[i][j].value=x))
+ config()
+}
+document.oninput=e=>e.target===$('body')?preset():config()
+async function boot(){
+ try{
+  ctx=new AudioContext({latencyHint:'interactive'})
+  await ctx.resume()
+  let blob=URL.createObjectURL(new Blob([$('processor').textContent],{type:'text/javascript'}))
+  await ctx.audioWorklet.addModule(blob);URL.revokeObjectURL(blob)
+  node=new AudioWorkletNode(ctx,'bridge',{numberOfInputs:0,outputChannelCount:[2]})
+  node.onprocessorerror=()=>$('status').textContent='DSP ERROR / RELOAD'
+  node.port.onmessage=receive
+  node.connect(ctx.destination)
+  config();syncFx()
+  for(let [i,[p,heavy]] of waiting){send({key:i,value:p,hit:true,heavy});sync(i)}
+  waiting.clear()
+  $('power').textContent='● LIVE';$('power').className='on'
+  $('status').textContent=(ctx.sampleRate/1000)+' kHz / 8 WIRES'
+  return true
+ }catch(err){$('status').textContent='AUDIO FAILED / OPEN IN CHROME OR LOCALHOST';console.error(err);loading=null;return false}
+}
+function arm(){if(ctx?.state==='suspended')ctx.resume();return loading??=boot()}
+$('power').onclick=arm
+function pressure(i){let v=0;for(let [n,p] of held.values())if(n===i)v=Math.max(v,p);return v}
+function lights(){
+ Array.from($('keys').children).forEach((el,i)=>(el.classList.toggle('on',pressure(i)>0),el.classList.toggle('heavy',weighted.has(i))))
+ Array.from($('fx').children).forEach((el,i)=>el.classList.toggle('on',[...effects.values()].includes(i)))
+}
+function sync(i,hit=false){
+ const value=pressure(i)
+ if(hit&&active())weighted.add(i)
+ else if(hit||!value)weighted.delete(i)
+ send({key:i,value,hit,heavy:hit&&active()})
+}
+function syncFx(){send({fx:fxKeys.map((_,i)=>[...effects.values()].includes(i))});lights()}
+function play(id,i,p){
+ arm()
+ let old=held.get(id)?.[0]
+ held.set(id,[i,p]);if(!node)waiting.set(i,[p,active()])
+ if(old!==undefined&&old!==i)sync(old)
+ sync(i,old!==i);lights()
+}
+function release(id){
+ if(gate.delete(id))panel()
+ let old=held.get(id)?.[0]
+ if(held.delete(id))sync(old)
+ if(effects.delete(id))syncFx()
+ lights()
+}
+function reset(kill){gate.clear();panel();waiting.clear();held.clear();effects.clear();for(let i=0;i<8;i++)sync(i);syncFx();if(kill){latched=false;panel();send({kill:true})}}
+$('stop').onclick=()=>reset(true)
+window.onblur=()=>reset(false)
+window.onkeydown=e=>{
+ if(e.code==='Escape'){reset(true);return}
+ if(e.ctrlKey||e.altKey||e.metaKey)return
+ if(e.code==='Space'){e.preventDefault();gate.add(e.code);panel();return}
+ if(e.repeat)return
+ if(e.code==='KeyB'){$('pin').onclick();return}
+ let n=fxKeys.indexOf(e.code)
+ if(n>=0){effects.set(e.code,n);syncFx()}
+ else if(/^Digit[1-8]$/.test(e.code))play(e.code,+e.code.slice(-1)-1,e.shift?1:.78)
+ else return
+ e.preventDefault()
+}
+window.onkeyup=e=>release(e.code)
+const bed=$('bed')
+function contact(e){
+ let r=bed.getBoundingClientRect(),i=Math.max(0,Math.min(7,Math.floor((e.clientX-r.left)/r.width*8)))
+ let p=Math.max(.24,Math.min(1,1.15-(e.clientY-r.top)/r.height))
+ let old=held.get(e.pointerId)?.[0]
+ if(old!==undefined&&old!==i)for(let j=old+Math.sign(i-old);j!==i;j+=Math.sign(i-old))play(e.pointerId,j,p)
+ play(e.pointerId,i,p)
+}
+bed.onpointerdown=e=>{bed.setPointerCapture(e.pointerId);contact(e)}
+bed.onpointermove=e=>{if(held.has(e.pointerId))contact(e)}
+;['J / BOW','K / SLACK','L / LOCK','; / DAMP'].forEach((s,i)=>{
+ let el=document.createElement('button')
+ el.innerHTML='<kbd>'+s[0]+'</kbd>'+s.slice(4)
+ el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);effects.set(e.pointerId,i);syncFx()}
+ el.onkeydown=e=>{if(['Enter','Space'].includes(e.code)){effects.set(e.code,i);syncFx()}}
+ $('fx').append(el)
+})
+for(let ev of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(ev,e=>release(e.pointerId))
+document.addEventListener('contextmenu',e=>{if(e.target.closest('#bed,#fx'))e.preventDefault()})
+preset()
+$('rec').onclick=async()=>{
+ $('rec').disabled=true
+ if(!await arm()){$('rec').disabled=false;return}
+ if(recording){send({rec:false});return}
+ chunks=[[],[],[]];recording=true;for(let id of ['take','metal','low'])$(id).hidden=true
+ $('rec').textContent='■ END TAKE';$('rec').className='on';$('rec').disabled=false;send({rec:true})
+}
+function save(){
+ const size=chunks[0].reduce((n,c)=>n+c.length*2,0)
+ let data=new DataView(new ArrayBuffer(44)),rate=ctx.sampleRate
+ function tag(i,s){for(let c of s)data.setUint8(i++,c.charCodeAt(0))}
+ tag(0,'RIFF');tag(8,'WAVEfmt ');tag(36,'data')
+ for(let [i,x] of [[4,36+size],[16,16],[24,rate],[28,rate*4],[40,size]])data.setUint32(i,x,true)
+ for(let [i,x] of [[20,1],[22,2],[32,4],[34,16]])data.setUint16(i,x,true)
+ urls.forEach(u=>URL.revokeObjectURL(u))
+ const stamp=Date.now()
+ urls=chunks.map((parts,i)=>{
+  let u=URL.createObjectURL(new Blob([data,...parts],{type:'audio/wav'}))
+  let a=$(['take','metal','low'][i]),name=['MIX','WIRE','BODY'][i]
+  a.href=u;a.download='SOUNDING-'+stamp+'-'+name+'.wav';a.hidden=false
+  a.textContent='↓ '+name+(i?'':' / '+(size/(4*rate)).toFixed(1)+' s')
+  return u
+ })
+ chunks=[[],[],[]]
+ recording=false;$('rec').textContent='● REC';$('rec').className='';$('rec').disabled=false
+}
+let wave=[],head=0,scope=new Float32Array(768)
+function receive({data:m}){
+ if(m.pcm){
+  const parts=chunks.map(()=>new Int16Array(m.pcm.length/2))
+  for(let i=0;i<m.pcm.length;i+=4){
+   let body=Math.round(m.pcm[i+2]*32767)
+   for(let c=0;c<2;c++){
+    let j=i/2+c
+    parts[0][j]=Math.round(m.pcm[i+c]*32767)
+    parts[1][j]=parts[0][j]-body
+    parts[2][j]=body
+   }
+  }
+  parts.forEach((part,i)=>chunks[i].push(part))
+ }
+ if(m.end)save()
+ if(m.scope){
+  scope=m.scope;wave=m.trace;head=m.head
+  $('meter').textContent=m.lr.map((x,i)=>'LR'[i]+' '+(x>.0001?Math.round(20*Math.log10(x)):'−∞')+' dB').join('  /  ')
+  draw()
+ }
+}
+const canvas=document.querySelector('canvas'),g=canvas.getContext('2d')
+function draw(){
+ const w=canvas.clientWidth,h=canvas.clientHeight-$('keys').offsetHeight,d=w/8
+ g.clearRect(0,0,w,canvas.clientHeight)
+ for(let i=0;i<8;i++){
+  let x=d*(i+.5),p=pressure(i)
+  g.fillStyle=p?'#311c12':'#101411';g.fillRect(i*d+1,0,d-2,h)
+  g.fillStyle='#485149'
+  for(let k=1;k<16;k++){
+   let y=h*k/16
+   for(let j=-3;j<=3;j++)g.fillRect(x+j*d/8,y,k%4?1:2,1)
+   g.fillRect(i*d,y,k%4?3:8,1)
+  }
+  g.lineWidth=1.5;g.strokeStyle=p?'#ff6230':'#a2cabe';g.beginPath()
+  for(let j=0;j<96;j++){
+   let t=j/95
+   g.lineTo(x+d*.46*Math.tanh(scope[i*96+j]*5)*Math.sin(Math.PI*t),h*t)
+  }
+  g.stroke()
+  g.fillStyle=p?'#ff6230':'#a2cabe'
+  for(let y of [7,h-7])g.fillRect(x-3,y-2,6,4)
+  if(p){g.beginPath();g.arc(x,h*(1.12-p),6,0,7);g.fill()}
+ }
+ if(wave.length){
+  g.strokeStyle='#ff6230';g.beginPath()
+  for(let i=0;i<192;i++)g.lineTo(w*i/191,h-24-25*wave[(i+head)%192])
+  g.stroke()
+ }
+}
+new ResizeObserver(()=>{
+ let z=Math.min(2,devicePixelRatio)
+ canvas.width=canvas.clientWidth*z;canvas.height=canvas.clientHeight*z;g.setTransform(z,0,0,z,0,0);draw()
+}).observe(bed)
+</script></html>
